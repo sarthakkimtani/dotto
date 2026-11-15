@@ -1,0 +1,9 @@
+allowBuilds:
+  # BLE native addon; ships prebuilds for macOS and Windows.
+  "@stoprocent/noble": true
+  # Linux-only BLE transports pulled in by noble. Not needed for macOS/Windows.
+  "@stoprocent/bluetooth-hci-socket": false
+  "@serialport/bindings-cpp": false
+  usb: false
+  # Squirrel installer; we package Windows with NSIS.
+  electron-winstaller: false
