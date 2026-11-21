@@ -1,5 +1,7 @@
 import { join } from "node:path";
 import { app, BrowserWindow, shell } from "electron";
+import { registerPrinterIpc } from "./printer/ipc";
+import { PrinterService } from "./printer/printer-service";
 import { runPrinterSmokeTest } from "./printer/smoke";
 
 const isMac = process.platform === "darwin";
@@ -56,6 +58,10 @@ app.whenReady().then(async () => {
     app.quit();
     return;
   }
+
+  const printer = new PrinterService();
+  registerPrinterIpc(printer);
+  app.on("before-quit", () => void printer.dispose());
 
   createWindow();
   app.on("activate", () => {

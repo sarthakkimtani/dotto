@@ -1,7 +1,7 @@
 // Dev-only hardware check (`pnpm printer:smoke`): two jobs over one connection.
 
-import type { DiscoveredPrinter, PrintRequest } from "@shared/printer";
-import { BYTES_PER_ROW, HEAD_WIDTH } from "@shared/protocol";
+import type { DiscoveredPrinter } from "@shared/printer";
+import { solidBar, testPattern } from "@shared/test-pattern";
 import { loadNoble } from "./ble";
 import { PrinterService } from "./printer-service";
 
@@ -46,7 +46,7 @@ export async function runPrinterSmokeTest(): Promise<void> {
     );
 
     started = Date.now();
-    const second = await service.print({ ...bar(24), density: 2, feedDots: 120 });
+    const second = await service.print({ ...solidBar(24), density: 2, feedDots: 120 });
     log(
       `second job: ${second.confirmed ? "printed" : "NOT confirmed"} in ${Date.now() - started} ms`,
     );
@@ -75,26 +75,4 @@ function waitForPrinter(service: PrinterService): Promise<DiscoveredPrinter> {
     service.on("change", check);
     check();
   });
-}
-
-// A grey or mottled solid block means the density command wasn't applied.
-function testPattern(): Omit<PrintRequest, "density"> {
-  const rows = 288;
-  const bits = new Uint8Array(rows * BYTES_PER_ROW);
-  for (let y = 0; y < rows; y++) {
-    for (let x = 0; x < HEAD_WIDTH; x++) {
-      const border = x < 6 || x >= HEAD_WIDTH - 6 || y < 6 || y >= rows - 6;
-      const inner = x >= 24 && x < HEAD_WIDTH - 24;
-      const solid = inner && y >= 24 && y < 96;
-      const stripes = inner && y >= 120 && y < 192 && ((x >> 2) & 1) === 0;
-      const checker = inner && y >= 216 && y < 264 && ((x >> 3) + (y >> 3)) % 2 === 0;
-      if (border || solid || stripes || checker)
-        bits[y * BYTES_PER_ROW + (x >> 3)] |= 0x80 >> (x & 7);
-    }
-  }
-  return { bits, rows };
-}
-
-function bar(rows: number): Omit<PrintRequest, "density"> {
-  return { bits: new Uint8Array(rows * BYTES_PER_ROW).fill(0xff), rows };
 }

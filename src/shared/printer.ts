@@ -61,4 +61,24 @@ export type PrinterErrorCode =
   | "busy"
   | "disconnected"
   | "timeout"
-  | "print-failed";
+  | "print-failed"
+  | "invalid-request"
+  | "unexpected";
+
+export interface PrinterFailure {
+  code: PrinterErrorCode;
+  message: string;
+}
+
+/** IPC drops custom error fields, so calls return their failure instead of throwing. */
+export type PrinterResult<T> = { ok: true; value: T } | { ok: false; error: PrinterFailure };
+
+export const PrinterChannel = {
+  snapshot: "printer:snapshot",
+  startScan: "printer:start-scan",
+  stopScan: "printer:stop-scan",
+  connect: "printer:connect",
+  disconnect: "printer:disconnect",
+  print: "printer:print",
+  change: "printer:change",
+} as const;
