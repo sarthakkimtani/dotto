@@ -1,6 +1,8 @@
 import { join } from "node:path";
 import { app, BrowserWindow, shell } from "electron";
+
 import { registerPrinterIpc } from "./printer/ipc";
+import { readLastPrinter, saveLastPrinter } from "./printer/last-printer";
 import { PrinterService } from "./printer/printer-service";
 import { runPrinterSmokeTest } from "./printer/smoke";
 
@@ -15,7 +17,8 @@ function createWindow(): void {
     minHeight: 600,
     show: false,
     title: "Dotto",
-    backgroundColor: "#0e0e10",
+    // Transparent so the sidebar's vibrancy (macOS) or mica (Windows) shows through.
+    backgroundColor: "#00000000",
     ...(isMac
       ? { titleBarStyle: "hiddenInset", vibrancy: "sidebar", visualEffectState: "followWindow" }
       : {
@@ -33,6 +36,8 @@ function createWindow(): void {
 
   window.once("ready-to-show", () => window.show());
 
+  // A file dropped outside the drop handler would otherwise replace the app.
+  window.webContents.on("will-navigate", (event) => event.preventDefault());
   window.webContents.setWindowOpenHandler(({ url }) => {
     void shell.openExternal(url);
     return { action: "deny" };
@@ -63,7 +68,18 @@ app.whenReady().then(async () => {
   registerPrinterIpc(printer);
   app.on("before-quit", () => void printer.dispose());
 
+  let savedId: string | null = null;
+  printer.on("change", ({ connection, printer: connected }) => {
+    if (connection !== "connected" || !connected || connected.id === savedId) return;
+    savedId = connected.id;
+    void saveLastPrinter(connected.id).catch(() => {});
+  });
+
   createWindow();
+
+  // Only when a printer was used before, so first launch never triggers the Bluetooth prompt.
+  savedId = await readLastPrinter();
+  if (savedId) void printer.autoConnect(savedId);
   app.on("activate", () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();
   });

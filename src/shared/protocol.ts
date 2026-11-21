@@ -4,9 +4,7 @@ import { deflate } from "pako";
 export const PRINTER_NAME_PREFIX = "F2";
 
 export const SERVICE_UUID = "0000ff00-0000-1000-8000-00805f9b34fb";
-/** Write without response: all commands and image data. */
 export const DATA_UUID = "0000ff02-0000-1000-8000-00805f9b34fb";
-/** Notify: replies (hello, device info, status, job accepted/printed). */
 export const REPLY_UUID = "0000ff01-0000-1000-8000-00805f9b34fb";
 /** Notify: `01 nn` grants nn credits, `02 lo hi` sets the packet size. */
 export const FLOW_UUID = "0000ff03-0000-1000-8000-00805f9b34fb";
@@ -14,6 +12,7 @@ export const FLOW_UUID = "0000ff03-0000-1000-8000-00805f9b34fb";
 export const HEAD_WIDTH = 576;
 export const BYTES_PER_ROW = HEAD_WIDTH / 8;
 export const DOTS_PER_MM = 12;
+export const PRINT_SPEED_MM_PER_S = 5.8;
 /** Clears the tear bar. */
 export const DEFAULT_FEED_DOTS = 200;
 export const BODY_BLOCK_SIZE = 512;
@@ -46,7 +45,7 @@ export const Command = {
   },
 } as const;
 
-/** Byte substitution table; its own inverse. */
+/** Its own inverse. */
 export const LUT = hexToBytes(
   "c24add8097f70f885b5737ec4b866d063afa1829bf281e7312db60b2516416da" +
     "7dfdad3d62fb6f70151390f6a3cba29eee4c6159c869a50a8f9610c4d623f28c" +
@@ -58,7 +57,7 @@ export const LUT = hexToBytes(
     "9256f0435344d37f5eaf7b990b9530b1e2a03e9acdbc2b05dcd51125892194b8",
 );
 
-/** The printer needs zlib with a 1 KB window (windowBits 10). `bits`: rows × 72 bytes, MSB first, 1 = black. */
+/** The printer needs zlib with a 1 KB window (windowBits 10). */
 export function encodeImage(bits: Uint8Array): Uint8Array {
   const mapped = new Uint8Array(bits.length);
   for (let i = 0; i < bits.length; i++) mapped[i] = LUT[bits[i]];
@@ -164,7 +163,7 @@ export function isJobAccepted(data: ArrayLike<number>): boolean {
   return bytesToAscii(data).replace(/[\0\s]+/g, "") === "OK";
 }
 
-/** A single `AA` byte: the job has printed (verified on firmware 2.0.2). */
+/** A single `AA` byte: the job has printed. */
 export function isJobPrinted(data: ArrayLike<number>): boolean {
   return data.length === 1 && data[0] === 0xaa;
 }

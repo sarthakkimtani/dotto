@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, test, vi } from "vitest";
+
 import { shortUuid } from "./ble";
 import { PrinterError } from "./errors";
 import { CreditGate } from "./flow-control";

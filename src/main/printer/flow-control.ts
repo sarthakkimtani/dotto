@@ -1,6 +1,7 @@
 // Every packet written to ff02 costs one credit. Credits and the packet size arrive on ff03;
 // writing without a credit overflows the printer's buffer.
 import { DEFAULT_PACKET_SIZE, parseFlow } from "@shared/protocol";
+
 import { PrinterError } from "./errors";
 
 interface Waiter {

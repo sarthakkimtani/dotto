@@ -39,6 +39,29 @@
         "useTailwindSortedClasses": {
           "level": "error",
           "fix": "safe"
+        },
+        "useConsistentFunctionStyle": {
+          "level": "error",
+          "options": {
+            "style": "declaration"
+          }
+        },
+        "useReactFunctionComponentDefinition": {
+          "level": "error",
+          "fix": "safe",
+          "options": {
+            "namedComponents": "arrowFunction"
+          }
+        }
+      },
+      "style": {
+        "noRestrictedTypes": {
+          "level": "error",
+          "options": {
+            "types": {
+              "Record": "Use an interface or a mapped type with explicit keys."
+            }
+          }
         }
       }
     }
@@ -47,7 +70,22 @@
     "enabled": true,
     "actions": {
       "source": {
-        "organizeImports": "on"
+        "organizeImports": {
+          "level": "on",
+          "options": {
+            "groups": [
+              ":NODE:",
+              ["react", "react/**", "react-dom", "react-dom/**"],
+              [":PACKAGE:", "!@shared/**"],
+              ":BLANK_LINE:",
+              "@shared/**",
+              "@/components/**",
+              "@/**",
+              ":BLANK_LINE:",
+              ":PATH:"
+            ]
+          }
+        }
       }
     }
   },
@@ -65,6 +103,20 @@
           },
           "correctness": {
             "useExhaustiveDependencies": "off"
+          },
+          "nursery": {
+            "useConsistentFunctionStyle": "off",
+            "useReactFunctionComponentDefinition": "off"
+          }
+        }
+      }
+    },
+    {
+      "includes": ["**/*.tsx"],
+      "linter": {
+        "rules": {
+          "nursery": {
+            "useConsistentFunctionStyle": "off"
           }
         }
       }

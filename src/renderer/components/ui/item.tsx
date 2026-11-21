@@ -1,7 +1,7 @@
+import type * as React from "react";
 import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "cn";
 import { Slot } from "radix-ui";
-import type * as React from "react";
 
 import { Separator } from "@/components/ui/separator";
 

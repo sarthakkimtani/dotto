@@ -1,107 +1,111 @@
-import type { PrinterResult } from "@shared/printer";
-import { testPattern } from "@shared/test-pattern";
-import { useState } from "react";
-import { Button } from "@/components/ui/button";
-import { Progress } from "@/components/ui/progress";
-import { usePrinter } from "@/printer/use-printer";
+import { useEffect } from "react";
+import { cn } from "cn";
 
-// Temporary panel for checking the printer bridge end to end; replaced by the real UI in step 3.
-export function App() {
-  const printer = usePrinter();
-  const [message, setMessage] = useState("");
+import { DOTS_PER_MM } from "@shared/protocol";
+import { PrintFooter } from "@/components/sidebar/print-footer";
+import { PrinterCard } from "@/components/sidebar/printer-card";
+import { SettingsPanel } from "@/components/sidebar/settings-panel";
+import type { Led } from "@/components/stage/printer-slot";
+import { Stage } from "@/components/stage/stage";
+import { useImageInput } from "@/hooks/use-image-input";
+import { usePrintHead } from "@/hooks/use-print-head";
+import { usePrintImage } from "@/hooks/use-print-image";
+import { usePrinter } from "@/hooks/use-printer";
+import { clearImage, firstImage, openImage, printImage } from "@/lib/actions";
+import { useComposer } from "@/stores/composer";
 
-  async function run<T>(label: string, action: () => Promise<PrinterResult<T>>) {
-    setMessage(`${label}…`);
-    const result = await action();
-    setMessage(
-      result.ok
-        ? `${label}: done`
-        : `${label} failed (${result.error.code}): ${result.error.message}`,
-    );
-    return result;
-  }
+// Vibrancy (macOS) and mica (Windows) need a transparent sidebar.
+const translucent = window.dotto.platform === "darwin" || window.dotto.platform === "win32";
 
-  async function printTest() {
-    const started = Date.now();
-    const result = await run("Print", () =>
-      window.dotto.printer.print({ ...testPattern(), density: 2 }),
-    );
-    if (result.ok) {
-      const seconds = ((Date.now() - started) / 1000).toFixed(1);
-      setMessage(
-        result.value.confirmed
-          ? `Printed in ${seconds} s`
-          : `Sent, but the printer didn't confirm (${seconds} s)`,
-      );
-    }
-  }
+export const App = () => {
+  const snapshot = usePrinter();
+  const image = usePrintImage();
+  const fileName = useComposer((s) => s.source?.name ?? null);
+  const loading = useComposer((s) => s.loading);
+  const feedDots = useComposer((s) => Math.round(s.settings.feedMm * DOTS_PER_MM));
+  const { dragging, pickerRef, openPicker } = useImageInput();
 
-  if (!printer) return null;
-  const { adapter, scanning, discovered, connection, job } = printer;
-  const info = printer.printer?.info;
-  const connected = connection === "connected";
+  const connection = snapshot?.connection ?? "disconnected";
+  const job = snapshot?.job ?? null;
+  const head = usePrintHead(job?.phase === "printing", image?.rows ?? 0);
+  const canPrint = image !== null && connection === "connected" && job === null;
+
+  const led: Led =
+    connection === "connected"
+      ? job
+        ? "busy"
+        : "ready"
+      : connection === "disconnected"
+        ? "off"
+        : "busy";
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      const mod = window.dotto.platform === "darwin" ? event.metaKey : event.ctrlKey;
+      // Only when no control has focus, so Backspace on a slider doesn't remove the image.
+      const nothingFocused = document.activeElement === document.body;
+      if (mod && event.key.toLowerCase() === "o") {
+        event.preventDefault();
+        openPicker();
+      } else if (mod && event.key.toLowerCase() === "p") {
+        event.preventDefault();
+        if (canPrint) void printImage(image);
+      } else if (
+        (event.key === "Backspace" || event.key === "Delete") &&
+        nothingFocused &&
+        job === null
+      ) {
+        clearImage();
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [openPicker, canPrint, image, job]);
 
   return (
-    <main className="flex h-screen flex-col gap-6 bg-background p-8 pt-14 text-foreground">
-      <section className="flex flex-col gap-1 text-sm">
-        <p>Bluetooth: {adapter}</p>
-        <p>
-          Printer: {connection}
-          {printer.printer && ` · ${printer.printer.name}`}
-          {info?.firmware && ` · firmware ${info.firmware}`}
-          {info?.battery !== undefined && ` · battery ${info.battery}`}
-        </p>
-      </section>
+    <div className="flex h-full">
+      <aside className={cn("flex w-68 shrink-0 flex-col", !translucent && "bg-sidebar")}>
+        <div className="h-12 shrink-0 drag" />
+        <div className="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto px-4 pt-1 pb-5">
+          {snapshot && <PrinterCard snapshot={snapshot} />}
+          <SettingsPanel />
+        </div>
+        <PrintFooter
+          rows={image?.rows ?? null}
+          feedDots={feedDots}
+          connected={connection === "connected"}
+          job={job}
+          head={head}
+          onPrint={() => image && void printImage(image)}
+        />
+      </aside>
 
-      <section className="flex gap-2">
-        {scanning ? (
-          <Button variant="outline" onClick={() => run("Stop scan", window.dotto.printer.stopScan)}>
-            Stop scan
-          </Button>
-        ) : (
-          <Button variant="outline" onClick={() => run("Scan", window.dotto.printer.startScan)}>
-            Scan
-          </Button>
-        )}
-        <Button
-          variant="outline"
-          disabled={connection === "disconnected"}
-          onClick={() => run("Disconnect", window.dotto.printer.disconnect)}
-        >
-          Disconnect
-        </Button>
-        <Button disabled={!connected || job !== null} onClick={printTest}>
-          Print test pattern
-        </Button>
-      </section>
+      <main className="flex min-w-0 flex-1 border-l border-hairline bg-background">
+        <Stage
+          image={image}
+          fileName={fileName}
+          loading={loading}
+          dragging={dragging}
+          feedDots={feedDots}
+          head={head}
+          led={led}
+          busy={job !== null}
+          onOpen={openPicker}
+          onClear={clearImage}
+        />
+      </main>
 
-      {discovered.length > 0 && (
-        <ul className="flex flex-col gap-2 text-sm">
-          {discovered.map((p) => (
-            <li key={p.id} className="flex items-center gap-3">
-              <span>
-                {p.name} ({p.rssi} dBm)
-              </span>
-              <Button
-                size="sm"
-                variant="secondary"
-                onClick={() => run("Connect", () => window.dotto.printer.connect(p.id))}
-              >
-                Connect
-              </Button>
-            </li>
-          ))}
-        </ul>
-      )}
-
-      {job && (
-        <section className="flex max-w-sm flex-col gap-2 text-sm">
-          <p>{job.phase === "sending" ? "Sending…" : "Printing…"}</p>
-          <Progress value={(job.sentBytes / job.totalBytes) * 100} />
-        </section>
-      )}
-
-      {message && <p className="text-sm text-muted-foreground">{message}</p>}
-    </main>
+      <input
+        ref={pickerRef}
+        type="file"
+        accept="image/*"
+        hidden
+        onChange={(event) => {
+          const file = firstImage(event.currentTarget.files);
+          event.currentTarget.value = "";
+          if (file) void openImage(file, file.name);
+        }}
+      />
+    </div>
   );
-}
+};

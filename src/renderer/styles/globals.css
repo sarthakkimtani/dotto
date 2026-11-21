@@ -4,10 +4,6 @@
 
 @custom-variant dark (&:is(.dark *));
 
-/*
- * Dotto palette. Neutrals are graphite (hue 286, near-zero chroma);
- * the single accent is ember (#E4502A, lighter #FF8A5C in dark mode).
- */
 :root {
   --radius: 0.5rem;
   --background: oklch(0.985 0.001 286);
@@ -38,6 +34,9 @@
   --sidebar-ring: oklch(0.629 0.191 35.1);
   --paper: oklch(0.99 0.003 85);
   --ink: oklch(0.165 0.004 286);
+  --desk: oklch(0.962 0.002 286);
+  --desk-dot: oklch(0.2 0.005 286 / 8%);
+  --hairline: oklch(0.2 0.005 286 / 9%);
 }
 
 .dark {
@@ -69,6 +68,9 @@
   --sidebar-ring: oklch(0.753 0.155 41.6);
   --paper: oklch(0.97 0.004 85);
   --ink: oklch(0.165 0.004 286);
+  --desk: oklch(0.15 0.004 286);
+  --desk-dot: oklch(1 0 0 / 5.5%);
+  --hairline: oklch(1 0 0 / 8%);
 }
 
 @theme inline {
@@ -103,6 +105,8 @@
   --color-sidebar-ring: var(--sidebar-ring);
   --color-paper: var(--paper);
   --color-ink: var(--ink);
+  --color-desk: var(--desk);
+  --color-hairline: var(--hairline);
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
@@ -118,9 +122,13 @@
   #root {
     @apply h-full;
   }
+  html,
   body {
-    @apply bg-background font-sans text-foreground antialiased;
-    /* Desktop app: no rubber-band scrolling or text selection on chrome. */
+    /* Transparent so the window's vibrancy shows behind the sidebar. */
+    background: transparent;
+  }
+  body {
+    @apply font-sans text-[13px] text-foreground antialiased;
     overscroll-behavior: none;
     user-select: none;
   }
@@ -128,5 +136,39 @@
   textarea,
   [contenteditable] {
     user-select: text;
+  }
+}
+
+@utility drag {
+  -webkit-app-region: drag;
+}
+
+@utility no-drag {
+  -webkit-app-region: no-drag;
+}
+
+@utility desk-dots {
+  background-color: var(--desk);
+  background-image: radial-gradient(circle, var(--desk-dot) 1px, transparent 1.2px);
+  background-size: 14px 14px;
+}
+
+@utility torn-edge {
+  --tooth: 9px;
+  mask:
+    conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) 50% / var(--tooth)
+    100%;
+}
+
+@keyframes led-breathe {
+  50% {
+    opacity: 0.35;
+  }
+}
+
+@keyframes paper-in {
+  from {
+    transform: translateY(-14px);
+    opacity: 0;
   }
 }

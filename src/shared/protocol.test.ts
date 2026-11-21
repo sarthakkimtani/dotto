@@ -14,7 +14,9 @@ import {
   toPackets,
 } from "./protocol";
 
-const hex = (b: Uint8Array) => Buffer.from(b).toString("hex");
+function hex(b: Uint8Array): string {
+  return Buffer.from(b).toString("hex");
+}
 
 test("LUT is its own inverse and maps white/black as documented", () => {
   assert.equal(LUT.length, 256);

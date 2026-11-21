@@ -1,5 +1,6 @@
-import type { PrinterSnapshot } from "@shared/printer";
 import { useSyncExternalStore } from "react";
+
+import type { PrinterSnapshot } from "@shared/printer";
 
 const listeners = new Set<() => void>();
 let current: PrinterSnapshot | null = null;
@@ -23,7 +24,6 @@ function subscribe(listener: () => void): () => void {
   return () => listeners.delete(listener);
 }
 
-/** Null until the first snapshot arrives from the main process. */
 export function usePrinter(): PrinterSnapshot | null {
   return useSyncExternalStore(subscribe, () => current);
 }

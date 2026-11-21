@@ -1,8 +1,8 @@
 "use client";
 
+import type * as React from "react";
 import { cn } from "cn";
 import { AlertDialog as AlertDialogPrimitive } from "radix-ui";
-import type * as React from "react";
 
 import { Button } from "@/components/ui/button";
 

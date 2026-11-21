@@ -1,19 +1,19 @@
 import assert from "node:assert/strict";
-import { BYTES_PER_ROW, HEAD_WIDTH } from "@shared/protocol";
 import { test } from "vitest";
+
+import { BYTES_PER_ROW, HEAD_WIDTH } from "@shared/protocol";
+
 import { floydSteinberg, type GrayImage, pack, processImage, threshold, unpack } from "./dither";
 
-const solid = (value: number, height = 16): GrayImage => ({
-  width: HEAD_WIDTH,
-  height,
-  data: new Uint8Array(HEAD_WIDTH * height).fill(value),
-});
+function solid(value: number, height = 16): GrayImage {
+  return { width: HEAD_WIDTH, height, data: new Uint8Array(HEAD_WIDTH * height).fill(value) };
+}
 
-const blackFraction = (bits: Uint8Array) => {
+function blackFraction(bits: Uint8Array): number {
   let n = 0;
   for (const b of bits) for (let i = 0; i < 8; i++) n += (b >> i) & 1;
   return n / (bits.length * 8);
-};
+}
 
 test("pack is MSB first with 1 = black", () => {
   const mask = new Uint8Array(HEAD_WIDTH);

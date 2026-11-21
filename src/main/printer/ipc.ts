@@ -1,7 +1,9 @@
+import { BrowserWindow, ipcMain } from "electron";
+
 import type { PrinterFailure, PrinterResult, PrintRequest } from "@shared/printer";
 import { PrinterChannel } from "@shared/printer";
 import { BYTES_PER_ROW, type Density } from "@shared/protocol";
-import { BrowserWindow, ipcMain } from "electron";
+
 import { PrinterError } from "./errors";
 import type { PrinterService } from "./printer-service";
 
@@ -33,7 +35,6 @@ export function registerPrinterIpc(service: PrinterService): void {
   );
 }
 
-// The renderer is ours, but IPC input is still checked at runtime.
 function validatePrintRequest(request: PrintRequest): void {
   if (typeof request !== "object" || request === null) throw invalid("Missing print request.");
   const { bits, rows, density, feedDots } = request;

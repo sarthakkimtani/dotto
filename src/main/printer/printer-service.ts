@@ -1,7 +1,8 @@
-// Connect sequence and timings follow the verified Mac driver (smolprint.py: send).
 import { randomBytes } from "node:crypto";
 import { EventEmitter } from "node:events";
 import { setTimeout as sleep } from "node:timers/promises";
+import type { Characteristic, Noble, Peripheral } from "@stoprocent/noble";
+
 import type {
   AdapterState,
   ConnectedPrinter,
@@ -28,7 +29,7 @@ import {
   SERVICE_UUID,
   toPackets,
 } from "@shared/protocol";
-import type { Characteristic, Noble, Peripheral } from "@stoprocent/noble";
+
 import { loadNoble, shortUuid } from "./ble";
 import { PrinterError, toPrinterError } from "./errors";
 import { CreditGate } from "./flow-control";
@@ -44,11 +45,11 @@ const DONE_TIMEOUT_PER_ROW_MS = 30;
 const RECONNECT_DELAYS_MS = [1_000, 3_000, 8_000];
 
 const startedAt = Date.now();
-const debug = (message: string): void => {
+function debug(message: string): void {
   if (process.env.DOTTO_PRINTER_DEBUG === "1") {
     console.log(`[printer +${Date.now() - startedAt}ms] ${message}`);
   }
-};
+}
 
 interface Link {
   peripheral: Peripheral;
@@ -185,6 +186,27 @@ export class PrinterService extends EventEmitter<{ change: [PrinterSnapshot] }> 
     }
   }
 
+  async autoConnect(id: string): Promise<void> {
+    try {
+      await this.startScan();
+    } catch {
+      return;
+    }
+    const found = await new Promise<boolean>((resolve) => {
+      const check = () => {
+        if (this.#discovered.has(id) || !this.#scanning) {
+          this.off("change", check);
+          resolve(this.#discovered.has(id));
+        }
+      };
+      this.on("change", check);
+      check();
+    });
+    if (found && this.#connection === "disconnected" && !this.#connectPending) {
+      await this.connect(id).catch(() => {});
+    }
+  }
+
   async disconnect(): Promise<void> {
     this.#session++;
     this.#cancelReconnect();
@@ -274,14 +296,14 @@ export class PrinterService extends EventEmitter<{ change: [PrinterSnapshot] }> 
     const noble = await this.#ensureNoble();
     if (noble.state === "unknown" || noble.state === "resetting") {
       await new Promise<void>((resolve) => {
-        const done = () => {
+        function done(): void {
           clearTimeout(timer);
           noble.removeListener("stateChange", onChange);
           resolve();
-        };
-        const onChange = (state: AdapterState) => {
+        }
+        function onChange(state: AdapterState): void {
           if (state !== "unknown" && state !== "resetting") done();
-        };
+        }
         const timer = setTimeout(done, ADAPTER_READY_TIMEOUT_MS);
         noble.on("stateChange", onChange);
       });
@@ -306,7 +328,7 @@ export class PrinterService extends EventEmitter<{ change: [PrinterSnapshot] }> 
     }
   }
 
-  /** Connects and runs the handshake. The link is not published; a drop meanwhile fails it. */
+  /** Not published; a drop before then fails the open. */
   async #open(peripheral: Peripheral): Promise<Link> {
     await withTimeout(peripheral.connectAsync(), CONNECT_TIMEOUT_MS, () => {
       // Otherwise CoreBluetooth keeps trying forever.
@@ -320,13 +342,13 @@ export class PrinterService extends EventEmitter<{ change: [PrinterSnapshot] }> 
         [shortUuid(SERVICE_UUID)],
         [DATA_UUID, REPLY_UUID, FLOW_UUID].map(shortUuid),
       );
-      const find = (uuid: string) => {
+      function find(uuid: string): Characteristic {
         const match = characteristics.find((c) => shortUuid(c.uuid) === shortUuid(uuid));
         if (!match) {
           throw new PrinterError("unsupported-printer", "This printer isn't supported by Dotto.");
         }
         return match;
-      };
+      }
       const gate = new CreditGate();
       const current: Link = {
         peripheral,

@@ -17,6 +17,7 @@ Desktop app for the SEZNIK F2 Pro thermal printer (576-dot head, BLE). macOS and
 | `pnpm type-check`                 | Type-check main/preload and renderer projects                        |
 | `pnpm lint` / `pnpm lint:fix`     | Biome lint + format check / apply fixes (incl. Tailwind class order) |
 | `pnpm test`                       | Vitest unit tests (protocol encoder, dithering)                      |
+| `pnpm printer:smoke`              | Dev-only hardware check: prints a test pattern on a nearby printer   |
 | `pnpm dist:mac` / `pnpm dist:win` | Package a `.dmg` / NSIS installer into `dist/`                       |
 
 ## Layout

@@ -2,12 +2,15 @@
 
 import type { DiscoveredPrinter } from "@shared/printer";
 import { solidBar, testPattern } from "@shared/test-pattern";
+
 import { loadNoble } from "./ble";
 import { PrinterService } from "./printer-service";
 
 const FIND_TIMEOUT_MS = 15_000;
 
-const log = (message: string): void => console.log(`[printer:smoke] ${message}`);
+function log(message: string): void {
+  console.log(`[printer:smoke] ${message}`);
+}
 
 export async function runPrinterSmokeTest(): Promise<void> {
   const service = new PrinterService();
@@ -58,20 +61,20 @@ export async function runPrinterSmokeTest(): Promise<void> {
 
 function waitForPrinter(service: PrinterService): Promise<DiscoveredPrinter> {
   return new Promise((resolve, reject) => {
-    const check = () => {
+    function check(): void {
       const found = service.snapshot().discovered[0];
       if (!found) return;
       cleanup();
       resolve(found);
-    };
+    }
     const timer = setTimeout(() => {
       cleanup();
       reject(new Error("No printer found within 15 s."));
     }, FIND_TIMEOUT_MS);
-    const cleanup = () => {
+    function cleanup(): void {
       clearTimeout(timer);
       service.off("change", check);
-    };
+    }
     service.on("change", check);
     check();
   });

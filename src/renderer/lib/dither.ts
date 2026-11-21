@@ -1,4 +1,3 @@
-// Ported from smolprint.py `to_bw`: auto-contrast → gamma → unsharp mask → dither or threshold.
 import { BYTES_PER_ROW, HEAD_WIDTH } from "@shared/protocol";
 
 /** 8-bit grayscale, 0 = black, 255 = white, row-major. */
@@ -8,11 +7,6 @@ export interface GrayImage {
   data: Uint8Array;
 }
 
-/**
- * - `photo`: Floyd–Steinberg (SharpFox "Image").
- * - `text`: threshold at 128 (SharpFox "Text").
- * - `bold`: anything darker than near-white prints black (SharpFox "Normal").
- */
 export type DitherMode = "photo" | "text" | "bold";
 
 export const DITHER_MODES: readonly { value: DitherMode; label: string }[] = [
@@ -22,7 +16,6 @@ export const DITHER_MODES: readonly { value: DitherMode; label: string }[] = [
 ];
 
 export interface BitImage {
-  /** rows × 72 bytes, MSB first, 1 = black. */
   bits: Uint8Array;
   rows: number;
 }
@@ -48,7 +41,7 @@ export function processImage(src: GrayImage, { mode, gamma = 1 }: ProcessOptions
   }
 }
 
-/** Stretch levels so the darkest/lightest `cutoff` fraction clips to 0/255 (PIL autocontrast). */
+/** The darkest and lightest `cutoff` fraction clip to 0 and 255. */
 export function autoContrast(img: GrayImage, cutoff: number): GrayImage {
   const { data } = img;
   const hist = new Uint32Array(256);
@@ -79,7 +72,6 @@ export function applyGamma(img: GrayImage, gamma: number): GrayImage {
   return mapLevels(img, map);
 }
 
-/** PIL-style unsharp mask: Gaussian blur of `radius`, add back `percent`% of the difference. */
 export function unsharpMask(
   img: GrayImage,
   radius: number,
@@ -123,7 +115,6 @@ export function unsharpMask(
   return { width: w, height: h, data: out };
 }
 
-/** Floyd–Steinberg error diffusion to 1-bit, threshold 128. */
 export function floydSteinberg(img: GrayImage): BitImage {
   const { width: w, height: h } = img;
   const err = new Float32Array(w * h);
@@ -154,7 +145,6 @@ export function threshold(img: GrayImage, isBlack: (p: number) => boolean): BitI
   return pack(black, img.width, img.height);
 }
 
-/** Pack a 0/1-per-pixel mask into printer rows: MSB first, 1 = black. */
 export function pack(black: Uint8Array, width: number, height: number): BitImage {
   if (width !== HEAD_WIDTH) throw new Error(`Image must be ${HEAD_WIDTH} px wide`);
   const bits = new Uint8Array(height * BYTES_PER_ROW);
@@ -166,7 +156,6 @@ export function pack(black: Uint8Array, width: number, height: number): BitImage
   return { bits, rows: height };
 }
 
-/** 1-bit rows → 8-bit grayscale (black 0, white 255), for previews. */
 export function unpack({ bits, rows }: BitImage): GrayImage {
   const data = new Uint8Array(HEAD_WIDTH * rows);
   for (let i = 0; i < data.length; i++) {
