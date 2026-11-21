@@ -12,6 +12,7 @@
   "scripts": {
     "dev": "electron-vite dev",
     "build": "electron-vite build",
+    "printer:smoke": "DOTTO_PRINTER_SMOKE=1 DOTTO_PRINTER_DEBUG=1 electron-vite dev",
     "preview": "electron-vite preview",
     "type-check": "tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p tsconfig.web.json",
     "lint": "biome check .",

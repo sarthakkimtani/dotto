@@ -5,10 +5,12 @@ import { test } from "vitest";
 import {
   BYTES_PER_ROW,
   buildJob,
-  isJobDone,
+  isJobAccepted,
+  isJobPrinted,
   LUT,
   parseDeviceInfo,
   parseFlow,
+  parseStatus,
   toPackets,
 } from "./protocol";
 
@@ -84,7 +86,7 @@ test("parseFlow reads credits and packet size", () => {
   assert.deepEqual(parseFlow([0x7f]), []);
 });
 
-test("parseDeviceInfo and isJobDone", () => {
+test("parseDeviceInfo", () => {
   assert.deepEqual(
     parseDeviceInfo("F2_Pro_0B8B|55:55:09:01:0B:8B|5E:55:09:01:0B:8B|2.0.2|C23AG25521231|36"),
     {
@@ -96,6 +98,15 @@ test("parseDeviceInfo and isJobDone", () => {
     },
   );
   assert.equal(parseDeviceInfo("garbage"), null);
-  assert.ok(isJobDone([0x4f, 0x4b]));
-  assert.ok(!isJobDone([0x00]));
+});
+
+test("job replies: OK = accepted, AA = printed, 00/01 = status", () => {
+  assert.ok(isJobAccepted([0x4f, 0x4b]));
+  assert.ok(!isJobAccepted([0xaa]));
+  assert.ok(isJobPrinted([0xaa]));
+  assert.ok(!isJobPrinted([0x4f, 0x4b]));
+  assert.ok(!isJobPrinted([0xaa, 0x00]));
+  assert.equal(parseStatus([0x00]), "ready");
+  assert.equal(parseStatus([0x01]), "busy");
+  assert.equal(parseStatus([0xaa]), null);
 });

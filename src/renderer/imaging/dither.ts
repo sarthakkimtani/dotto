@@ -1,9 +1,4 @@
-/**
- * Grayscale → 1-bit conversion for the thermal head, ported from smolprint.py `to_bw`:
- * auto-contrast (1% cutoff) → optional gamma → mild unsharp mask → dither or threshold.
- *
- * Pure TypeScript on typed arrays, so it runs on Hermes and in Node tests alike.
- */
+// Ported from smolprint.py `to_bw`: auto-contrast → gamma → unsharp mask → dither or threshold.
 import { BYTES_PER_ROW, HEAD_WIDTH } from "@shared/protocol";
 
 /** 8-bit grayscale, 0 = black, 255 = white, row-major. */

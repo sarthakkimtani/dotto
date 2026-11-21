@@ -1,31 +1,22 @@
-/**
- * SEZNIK Mini Printer ("F2_Pro", SharpFox) wire protocol.
- *
- * Ported from the verified Mac driver (smolprint.py: build_job). Everything here is pure and
- * synchronous, with no Electron or BLE dependencies, so it can be unit-tested in isolation.
- */
+// SEZNIK F2 Pro wire protocol, ported from the verified Mac driver (smolprint.py).
 import { deflate } from "pako";
 
 export const PRINTER_NAME_PREFIX = "F2";
 
 export const SERVICE_UUID = "0000ff00-0000-1000-8000-00805f9b34fb";
-/** Write (without response): every command and all image data. */
+/** Write without response: all commands and image data. */
 export const DATA_UUID = "0000ff02-0000-1000-8000-00805f9b34fb";
-/** Notify: hello reply, device info, status byte, "OK" when a job has printed. */
+/** Notify: replies (hello, device info, status, job accepted/printed). */
 export const REPLY_UUID = "0000ff01-0000-1000-8000-00805f9b34fb";
-/** Notify: flow control. `01 nn` adds nn credits, `02 lo hi` sets the packet size. */
+/** Notify: `01 nn` grants nn credits, `02 lo hi` sets the packet size. */
 export const FLOW_UUID = "0000ff03-0000-1000-8000-00805f9b34fb";
 
-/** Print head width in dots (48 mm at ~304 dpi). */
 export const HEAD_WIDTH = 576;
 export const BYTES_PER_ROW = HEAD_WIDTH / 8;
-/** Dots per millimetre along the paper. */
 export const DOTS_PER_MM = 12;
-/** Blank feed after a print so its bottom clears the tear bar (~1.7 cm). */
+/** Clears the tear bar. */
 export const DEFAULT_FEED_DOTS = 200;
-/** The job body is sent in blocks of this size, each split into packets. */
 export const BODY_BLOCK_SIZE = 512;
-/** Packet size until the printer announces its own (it announces 100). */
 export const DEFAULT_PACKET_SIZE = 100;
 
 export type Density = 0 | 1 | 2;
@@ -41,11 +32,11 @@ const END = [0x10, 0xff, 0xf1, 0x45];
 export const Command = {
   status: Uint8Array.of(0x10, 0xff, 0x40, 0x00, 0x00),
   deviceInfo: Uint8Array.of(0x10, 0xff, 0x70, 0x00, 0x00),
-  /** Unknown setup command; SharpFox always sends it after connecting. */
+  /** Meaning unknown; SharpFox always sends it after connecting. */
   setup: Uint8Array.of(0x1a, 0x1f, 0x02, 0x01, 0x02, 0x00, 0x00, 0x00, 0x00),
   start: Uint8Array.from(START),
   density: (d: Density) => Uint8Array.of(0x10, 0xff, 0x10, 0x00, d),
-  /** Session hello: `1F C0 51` + 16 bytes. Any value works; SharpFox sends random bytes. */
+  /** Any 16 bytes work; SharpFox sends random ones. */
   hello: (random16: Uint8Array) => {
     if (random16.length !== 16) throw new Error("hello needs 16 bytes");
     const msg = new Uint8Array(19);
@@ -55,7 +46,7 @@ export const Command = {
   },
 } as const;
 
-/** Byte substitution table. It is its own inverse: LUT[LUT[x]] === x. */
+/** Byte substitution table; its own inverse. */
 export const LUT = hexToBytes(
   "c24add8097f70f885b5737ec4b866d063afa1829bf281e7312db60b2516416da" +
     "7dfdad3d62fb6f70151390f6a3cba29eee4c6159c869a50a8f9610c4d623f28c" +
@@ -67,12 +58,7 @@ export const LUT = hexToBytes(
     "9256f0435344d37f5eaf7b990b9530b1e2a03e9acdbc2b05dcd51125892194b8",
 );
 
-/**
- * 1-bit image → printer payload: substitute every byte through the LUT, then zlib
- * (RFC 1950) at level 9 with a 1 KB window (windowBits 10), which the printer needs.
- *
- * @param bits rows × 72 bytes, MSB first, 1 = black, top row first, not rotated.
- */
+/** The printer needs zlib with a 1 KB window (windowBits 10). `bits`: rows × 72 bytes, MSB first, 1 = black. */
 export function encodeImage(bits: Uint8Array): Uint8Array {
   const mapped = new Uint8Array(bits.length);
   for (let i = 0; i < bits.length; i++) mapped[i] = LUT[bits[i]];
@@ -80,11 +66,8 @@ export function encodeImage(bits: Uint8Array): Uint8Array {
 }
 
 /**
- * A complete print job as the list of separate writes SharpFox makes.
- *
- * Each control command must be its own write. If the density command shares a packet with
- * the bytes that follow, the printer ignores it and solid areas print grey. The body follows
- * in 512-byte blocks.
+ * Each command must be its own write: if density shares a packet with the next bytes, the printer
+ * ignores it and solid areas print grey.
  */
 export function buildJob(
   bits: Uint8Array,
@@ -106,7 +89,7 @@ export function buildJob(
   const after = [...feed, 0x1f, 0x11, 0x50, ...END];
 
   const body = new Uint8Array(1024 + before.length + z.length + after.length);
-  let o = 1024; // 1024 zero bytes first, as SharpFox sends
+  let o = 1024; // SharpFox leads with 1024 zero bytes
   body.set(before, o);
   o += before.length;
   body.set(z, o);
@@ -120,7 +103,6 @@ export function buildJob(
   return messages;
 }
 
-/** Split one message into packets of at most `size` bytes; each costs one credit. */
 export function toPackets(message: Uint8Array, size: number): Uint8Array[] {
   const packets: Uint8Array[] = [];
   for (let i = 0; i < message.length; i += size) {
@@ -131,7 +113,6 @@ export function toPackets(message: Uint8Array, size: number): Uint8Array[] {
 
 export type FlowEvent = { credits: number } | { packetSize: number };
 
-/** Parse a notification from the flow characteristic (`ff03`). */
 export function parseFlow(data: ArrayLike<number>): FlowEvent[] {
   const events: FlowEvent[] = [];
   let i = 0;
@@ -143,7 +124,7 @@ export function parseFlow(data: ArrayLike<number>): FlowEvent[] {
       events.push({ packetSize: data[i + 1] | (data[i + 2] << 8) });
       i += 3;
     } else {
-      break; // unknown record: ignore the rest rather than misread it
+      break;
     }
   }
   return events;
@@ -154,11 +135,11 @@ export interface DeviceInfo {
   mac?: string;
   firmware?: string;
   serial?: string;
-  /** Last field of the info string; probably battery %, unconfirmed. */
+  /** Probably battery %, unconfirmed. */
   battery?: number;
 }
 
-/** Reply to `10 FF 70 00 00`, e.g. `F2_Pro_0B8B|55:55:…|5E:55:…|2.0.2|C23AG25521231|36`. */
+/** e.g. `F2_Pro_0B8B|55:55:…|5E:55:…|2.0.2|C23AG25521231|36` */
 export function parseDeviceInfo(text: string): DeviceInfo | null {
   const parts = text.split("|").map((p) => p.trim());
   if (parts.length < 4 || !parts[0].startsWith(PRINTER_NAME_PREFIX)) return null;
@@ -178,9 +159,23 @@ export function bytesToAscii(data: ArrayLike<number>): string {
   return s;
 }
 
-/** The printer notifies "OK" on ff01 once the job has printed. */
-export function isJobDone(data: ArrayLike<number>): boolean {
+/** "OK" acknowledges the start command, mid-send. It does not mean printed. */
+export function isJobAccepted(data: ArrayLike<number>): boolean {
   return bytesToAscii(data).replace(/[\0\s]+/g, "") === "OK";
+}
+
+/** A single `AA` byte: the job has printed (verified on firmware 2.0.2). */
+export function isJobPrinted(data: ArrayLike<number>): boolean {
+  return data.length === 1 && data[0] === 0xaa;
+}
+
+export type PrinterStatus = "ready" | "busy";
+
+export function parseStatus(data: ArrayLike<number>): PrinterStatus | null {
+  if (data.length !== 1) return null;
+  if (data[0] === 0x00) return "ready";
+  if (data[0] === 0x01) return "busy";
+  return null;
 }
 
 function be(value: number, bytes: number): number[] {

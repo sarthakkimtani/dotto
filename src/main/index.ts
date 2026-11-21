@@ -1,5 +1,6 @@
 import { join } from "node:path";
 import { app, BrowserWindow, shell } from "electron";
+import { runPrinterSmokeTest } from "./printer/smoke";
 
 const isMac = process.platform === "darwin";
 const iconPath = join(__dirname, "../../resources/icon.png");
@@ -30,7 +31,6 @@ function createWindow(): void {
 
   window.once("ready-to-show", () => window.show());
 
-  // Open external links in the default browser, never inside the app.
   window.webContents.setWindowOpenHandler(({ url }) => {
     void shell.openExternal(url);
     return { action: "deny" };
@@ -43,7 +43,20 @@ function createWindow(): void {
   }
 }
 
-app.whenReady().then(() => {
+const smokeTest = !app.isPackaged && process.env.DOTTO_PRINTER_SMOKE === "1";
+
+app.whenReady().then(async () => {
+  if (smokeTest) {
+    try {
+      await runPrinterSmokeTest();
+    } catch (error) {
+      console.error("[printer:smoke] failed:", error);
+      process.exitCode = 1;
+    }
+    app.quit();
+    return;
+  }
+
   createWindow();
   app.on("activate", () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();
