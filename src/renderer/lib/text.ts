@@ -1,8 +1,8 @@
 import { DOTS_PER_MM, HEAD_WIDTH } from "@shared/protocol";
+import type { TextAlign, TextSettings } from "@shared/text";
 import { type BitImage, threshold } from "@/lib/dither";
 import { fontFamily } from "@/lib/fonts";
 import { toGray } from "@/lib/load-image";
-import type { TextAlign, TextSettings } from "@/stores/composer";
 
 const LINE_HEIGHT = 1.2;
 const MAX_ROWS = 0xffff;

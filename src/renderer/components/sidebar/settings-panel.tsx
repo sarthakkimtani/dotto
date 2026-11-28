@@ -2,18 +2,14 @@ import type { ReactNode } from "react";
 import { AlignCenter, AlignLeft, AlignRight } from "lucide-react";
 
 import type { Density } from "@shared/protocol";
+import { type FontId, TEXT_SIZE_PT, type TextAlign } from "@shared/text";
 import { Segmented, type SegmentedOption } from "@/components/segmented";
 import { Slider } from "@/components/ui/slider";
 import { Switch } from "@/components/ui/switch";
 import type { DitherMode } from "@/lib/dither";
-import { FONTS, type FontId } from "@/lib/fonts";
+import { FONTS } from "@/lib/fonts";
 import { dotsToPt } from "@/lib/text";
-import {
-  DEFAULT_SETTINGS,
-  DEFAULT_TEXT_SETTINGS,
-  type TextAlign,
-  useComposer,
-} from "@/stores/composer";
+import { DEFAULT_SETTINGS, DEFAULT_TEXT_SETTINGS, useComposer } from "@/stores/composer";
 
 const STYLES: readonly { value: DitherMode; label: string; hint: string }[] = [
   { value: "photo", label: "Photo", hint: "Fine dots that keep shading in pictures." },
@@ -122,8 +118,8 @@ const TextSettings = ({ sizeDots }: { sizeDots: number }) => {
         onReset={() => update({ sizePt: DEFAULT_TEXT_SETTINGS.sizePt, fit: false })}
       >
         <Slider
-          min={6}
-          max={72}
+          min={TEXT_SIZE_PT.min}
+          max={TEXT_SIZE_PT.max}
           step={1}
           value={[settings.sizePt]}
           onValueChange={([sizePt]) => update({ sizePt })}
@@ -186,12 +182,15 @@ const PrintSettings = () => {
       >
         <Slider
           min={0}
-          max={40}
+          max={30}
           step={1}
           value={[settings.feedMm]}
           onValueChange={([feedMm]) => update({ feedMm })}
           aria-label="Blank paper after the print"
         />
+        <p className="text-xs leading-snug text-muted-foreground">
+          Paper left below the print when you tear it off.
+        </p>
       </Setting>
     </>
   );

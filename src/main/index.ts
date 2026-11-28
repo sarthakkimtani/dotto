@@ -1,6 +1,8 @@
 import { join } from "node:path";
 import { app, BrowserWindow, shell } from "electron";
 
+import { HistoryStore } from "./history/history-store";
+import { registerHistoryIpc } from "./history/ipc";
 import { registerPrinterIpc } from "./printer/ipc";
 import { readLastPrinter, saveLastPrinter } from "./printer/last-printer";
 import { PrinterService } from "./printer/printer-service";
@@ -66,6 +68,7 @@ app.whenReady().then(async () => {
 
   const printer = new PrinterService();
   registerPrinterIpc(printer);
+  registerHistoryIpc(new HistoryStore(join(app.getPath("userData"), "history")));
   app.on("before-quit", () => void printer.dispose());
 
   let savedId: string | null = null;

@@ -4,7 +4,7 @@ import "@fontsource-variable/jetbrains-mono/wght.css";
 import "@fontsource-variable/bricolage-grotesque/wght.css";
 import "@fontsource-variable/caveat/wght.css";
 
-export type FontId = "sans" | "serif" | "mono" | "grotesk" | "hand";
+import type { FontId } from "@shared/text";
 
 export interface PrintFont {
   id: FontId;

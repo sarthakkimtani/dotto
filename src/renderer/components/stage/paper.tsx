@@ -17,6 +17,7 @@ const TOOTH = 9;
 interface PaperProps {
   kind: ComposeKind;
   image: BitImage | null;
+  printing: BitImage | null;
   textPrint: TextPrint;
   busy: boolean;
   loading: boolean;
@@ -29,6 +30,7 @@ interface PaperProps {
 export const Paper = ({
   kind,
   image,
+  printing,
   textPrint,
   busy,
   loading,
@@ -43,14 +45,16 @@ export const Paper = ({
         className="relative bg-paper torn-edge"
         style={{
           width: HEAD_WIDTH * SCALE + MARGIN * 2,
-          padding: `${LEAD}px ${MARGIN}px ${image ? feedDots * SCALE + TOOTH : TOOTH}px`,
+          padding: `${LEAD}px ${MARGIN}px ${(printing ?? image) ? feedDots * SCALE + TOOTH : TOOTH}px`,
           transition: "padding-bottom 200ms ease-out",
         }}
       >
         {/* Shade where the paper curls out of the slot. */}
         <div className="pointer-events-none absolute inset-x-0 top-0 h-7 bg-linear-to-b from-black/9 to-transparent" />
 
-        {kind === "text" ? (
+        {printing && printing !== image ? (
+          <Preview image={printing} head={head} />
+        ) : kind === "text" ? (
           <TextEditor print={textPrint} head={head} busy={busy} />
         ) : image ? (
           <Preview image={image} head={head} />

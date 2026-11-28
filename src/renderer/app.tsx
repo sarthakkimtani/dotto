@@ -1,7 +1,7 @@
 import { useEffect } from "react";
 import { cn } from "cn";
 
-import { DOTS_PER_MM } from "@shared/protocol";
+import { DOTS_PER_MM, TEAR_BAR_DOTS } from "@shared/protocol";
 import { PrintFooter } from "@/components/sidebar/print-footer";
 import { PrinterCard } from "@/components/sidebar/printer-card";
 import { SettingsPanel } from "@/components/sidebar/settings-panel";
@@ -14,6 +14,7 @@ import { usePrinter } from "@/hooks/use-printer";
 import { useTextPrint } from "@/hooks/use-text-print";
 import { clearImage, firstImage, openImage, printBits } from "@/lib/actions";
 import { useComposer } from "@/stores/composer";
+import { useJob } from "@/stores/job";
 
 // Vibrancy (macOS) and mica (Windows) need a transparent sidebar.
 const translucent = window.dotto.platform === "darwin" || window.dotto.platform === "win32";
@@ -25,6 +26,7 @@ export const App = () => {
   const photo = usePrintImage();
   const textPrint = useTextPrint();
   const image = kind === "image" ? photo : textPrint.image;
+  const printing = useJob((s) => s.printing);
   const fileName = useComposer((s) => s.source?.name ?? null);
   const loading = useComposer((s) => s.loading);
   const feedDots = useComposer((s) => Math.round(s.settings.feedMm * DOTS_PER_MM));
@@ -32,7 +34,7 @@ export const App = () => {
 
   const connection = snapshot?.connection ?? "disconnected";
   const job = snapshot?.job ?? null;
-  const head = usePrintHead(job?.phase === "printing", image?.rows ?? 0);
+  const head = usePrintHead(job?.phase === "printing", (printing ?? image)?.rows ?? 0);
   const canPrint = image !== null && connection === "connected" && job === null;
 
   const led: Led =
@@ -77,9 +79,9 @@ export const App = () => {
           <SettingsPanel textSizeDots={textPrint.sizeDots} />
         </div>
         <PrintFooter
-          rows={image?.rows ?? null}
+          rows={(printing ?? image)?.rows ?? null}
           emptyNote={kind === "image" ? "Add an image to print" : "Type something to print"}
-          feedDots={feedDots}
+          feedDots={TEAR_BAR_DOTS + feedDots}
           connected={connection === "connected"}
           job={job}
           head={head}
@@ -91,6 +93,7 @@ export const App = () => {
         <Stage
           kind={kind}
           image={image}
+          printing={printing}
           textPrint={textPrint}
           fileName={fileName}
           loading={loading}

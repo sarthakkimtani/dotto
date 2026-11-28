@@ -1,10 +1,12 @@
 import { toast } from "sonner";
 
-import type { PrintRequest } from "@shared/printer";
-import { DOTS_PER_MM } from "@shared/protocol";
+import type { HistoryEntry } from "@shared/history";
+import { type Density, DOTS_PER_MM, TEAR_BAR_DOTS } from "@shared/protocol";
 import { testPattern } from "@shared/test-pattern";
 import type { BitImage } from "@/lib/dither";
+import { historyBits, recordPrint } from "@/lib/history";
 import { useComposer } from "@/stores/composer";
+import { useJob } from "@/stores/job";
 
 import { loadGray } from "./load-image";
 
@@ -26,29 +28,69 @@ export function clearImage(): void {
   useComposer.getState().setSource(null);
 }
 
-export function printBits(image: BitImage): Promise<void> {
-  const { darkness, feedMm } = useComposer.getState().settings;
-  return send({
-    bits: image.bits,
-    rows: image.rows,
-    density: darkness,
-    feedDots: Math.round(feedMm * DOTS_PER_MM),
-  });
+/** Prints what's being composed and keeps it in History. */
+export async function printBits(image: BitImage): Promise<void> {
+  const { kind, text, textSettings, source } = useComposer.getState();
+  if (!(await send(image))) return;
+  await recordPrint(
+    kind === "text"
+      ? { ...image, title: textTitle(text), text: { text: text.trimEnd(), settings: textSettings } }
+      : { ...image, title: source?.name ?? "Image" },
+  );
 }
 
-export function printTestPage(): Promise<void> {
-  return send({ ...testPattern(), density: 2 });
-}
-
-async function send(request: PrintRequest): Promise<void> {
-  const result = await window.dotto.printer.print(request);
-  if (!result.ok) {
-    toast.error("Couldn't print", { description: result.error.message });
-  } else if (!result.value.confirmed) {
-    toast.warning("The printer didn't confirm the print", {
-      description: "Check the paper; it may still have printed.",
-    });
+export async function reprint(entry: HistoryEntry): Promise<void> {
+  const bits = await historyBits(entry.id);
+  if (!bits) {
+    toast.error("Couldn't find that print", { description: "Its saved copy is missing." });
+    return;
   }
+  const image = { bits, rows: entry.rows };
+  if (await send(image)) await recordPrint({ ...image, title: entry.title, text: entry.text });
+}
+
+export function editText({ text }: HistoryEntry): void {
+  if (!text) return;
+  const { setKind, setText, updateTextSettings } = useComposer.getState();
+  setKind("text");
+  setText(text.text);
+  updateTextSettings(text.settings);
+}
+
+export async function printTestPage(): Promise<void> {
+  await send(testPattern(), 2);
+}
+
+/** Prints with the current darkness and feed. Resolves to whether the printer took it. */
+async function send(image: BitImage, density?: Density): Promise<boolean> {
+  const { darkness, feedMm } = useComposer.getState().settings;
+  const { setPrinting } = useJob.getState();
+  setPrinting(image);
+  try {
+    const result = await window.dotto.printer.print({
+      bits: image.bits,
+      rows: image.rows,
+      density: density ?? darkness,
+      feedDots: TEAR_BAR_DOTS + Math.round(feedMm * DOTS_PER_MM),
+    });
+    if (!result.ok) {
+      toast.error("Couldn't print", { description: result.error.message });
+      return false;
+    }
+    if (!result.value.confirmed) {
+      toast.warning("The printer didn't confirm the print", {
+        description: "Check the paper; it may still have printed.",
+      });
+    }
+    return true;
+  } finally {
+    setPrinting(null);
+  }
+}
+
+function textTitle(text: string): string {
+  const line = text.split("\n").find((l) => l.trim()) ?? "";
+  return line.trim().slice(0, 80) || "Text";
 }
 
 export function firstImage(files: FileList | null | undefined): File | null {

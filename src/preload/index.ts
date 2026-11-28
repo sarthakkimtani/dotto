@@ -1,5 +1,6 @@
 import { contextBridge, type IpcRendererEvent, ipcRenderer } from "electron";
 
+import { HistoryChannel, type HistoryEntry, type NewHistoryEntry } from "@shared/history";
 import {
   PrinterChannel,
   type PrinterResult,
@@ -26,9 +27,19 @@ const printer = {
   },
 };
 
+const history = {
+  list: (): Promise<HistoryEntry[]> => ipcRenderer.invoke(HistoryChannel.list),
+  bits: (id: string): Promise<Uint8Array | null> => ipcRenderer.invoke(HistoryChannel.bits, id),
+  add: (entry: NewHistoryEntry): Promise<HistoryEntry> =>
+    ipcRenderer.invoke(HistoryChannel.add, entry),
+  remove: (id: string): Promise<void> => ipcRenderer.invoke(HistoryChannel.remove, id),
+  clear: (): Promise<void> => ipcRenderer.invoke(HistoryChannel.clear),
+};
+
 const api = {
   platform: process.platform,
   printer,
+  history,
 };
 
 export type DottoApi = typeof api;

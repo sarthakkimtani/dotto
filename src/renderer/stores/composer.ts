@@ -1,29 +1,19 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
 
-import type { Density } from "@shared/protocol";
+import { type Density, DOTS_PER_MM, TEAR_BAR_DOTS } from "@shared/protocol";
+import type { TextSettings } from "@shared/text";
 import type { DitherMode, GrayImage } from "@/lib/dither";
-import type { FontId } from "@/lib/fonts";
 
 export type ComposeKind = "image" | "text";
-
-export type TextAlign = "left" | "center" | "right";
 
 export interface PrintSettings {
   mode: DitherMode;
   /** -100…100; 0 leaves the image as is. */
   brightness: number;
   darkness: Density;
+  /** Blank paper past the tear bar. */
   feedMm: number;
-}
-
-export interface TextSettings {
-  font: FontId;
-  sizePt: number;
-  bold: boolean;
-  align: TextAlign;
-  /** Size each print so its longest line fills the paper width. */
-  fit: boolean;
 }
 
 export interface Source {
@@ -57,7 +47,7 @@ export const DEFAULT_SETTINGS: PrintSettings = {
   mode: "photo",
   brightness: 0,
   darkness: 2,
-  feedMm: 17,
+  feedMm: 3,
 };
 
 export const DEFAULT_TEXT_SETTINGS: TextSettings = {
@@ -87,6 +77,16 @@ export const useComposer = create<ComposerState>()(
     }),
     {
       name: "dotto.composer",
+      version: 1,
+      migrate: (persisted, version) => {
+        const saved = (persisted ?? {}) as Saved;
+        // Before v1 the feed was measured from the print head, not the tear bar.
+        if (version < 1 && saved.settings?.feedMm !== undefined) {
+          const fromTearBar = saved.settings.feedMm - TEAR_BAR_DOTS / DOTS_PER_MM;
+          saved.settings.feedMm = Math.max(0, Math.round(fromTearBar));
+        }
+        return saved;
+      },
       partialize: (state): Saved => ({
         kind: state.kind,
         text: state.text,

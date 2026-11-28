@@ -1,5 +1,6 @@
 import { ImageIcon, RefreshCw, X } from "lucide-react";
 
+import { HistorySheet } from "@/components/history/history-sheet";
 import { Segmented, type SegmentedOption } from "@/components/segmented";
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
@@ -18,6 +19,7 @@ const KINDS: readonly SegmentedOption<ComposeKind>[] = [
 interface StageProps {
   kind: ComposeKind;
   image: BitImage | null;
+  printing: BitImage | null;
   textPrint: TextPrint;
   fileName: string | null;
   loading: boolean;
@@ -52,42 +54,45 @@ export const Stage = ({
           disabled={busy}
           className="w-40 no-drag"
         />
-        {paper.kind === "image" && fileName && (
-          <div className="flex min-w-0 items-center gap-1.5 justify-self-end rounded-full border border-hairline bg-background/80 py-0.5 pr-0.5 pl-2.5 shadow-[0_1px_2px_rgb(0_0_0/0.05)] backdrop-blur-md no-drag">
-            <ImageIcon className="size-3.5 shrink-0 text-muted-foreground" />
-            <span className="truncate text-xs font-medium">{fileName}</span>
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <Button
-                  size="icon-xs"
-                  variant="ghost"
-                  className="rounded-full"
-                  onClick={onOpen}
-                  disabled={busy}
-                  aria-label="Replace image"
-                >
-                  <RefreshCw />
-                </Button>
-              </TooltipTrigger>
-              <TooltipContent>Replace</TooltipContent>
-            </Tooltip>
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <Button
-                  size="icon-xs"
-                  variant="ghost"
-                  className="-ml-1 rounded-full"
-                  onClick={onClear}
-                  disabled={busy}
-                  aria-label="Remove image"
-                >
-                  <X />
-                </Button>
-              </TooltipTrigger>
-              <TooltipContent>Remove</TooltipContent>
-            </Tooltip>
-          </div>
-        )}
+        <div className="flex min-w-0 items-center justify-end gap-2">
+          {paper.kind === "image" && fileName && (
+            <div className="flex min-w-0 items-center gap-1.5 rounded-full border border-hairline bg-background/80 py-0.5 pr-0.5 pl-2.5 shadow-[0_1px_2px_rgb(0_0_0/0.05)] backdrop-blur-md no-drag">
+              <ImageIcon className="size-3.5 shrink-0 text-muted-foreground" />
+              <span className="truncate text-xs font-medium">{fileName}</span>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Button
+                    size="icon-xs"
+                    variant="ghost"
+                    className="rounded-full"
+                    onClick={onOpen}
+                    disabled={busy}
+                    aria-label="Replace image"
+                  >
+                    <RefreshCw />
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent>Replace</TooltipContent>
+              </Tooltip>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Button
+                    size="icon-xs"
+                    variant="ghost"
+                    className="-ml-1 rounded-full"
+                    onClick={onClear}
+                    disabled={busy}
+                    aria-label="Remove image"
+                  >
+                    <X />
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent>Remove</TooltipContent>
+              </Tooltip>
+            </div>
+          )}
+          <HistorySheet />
+        </div>
       </header>
 
       <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">

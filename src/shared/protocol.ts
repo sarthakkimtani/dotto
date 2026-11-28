@@ -15,6 +15,8 @@ export const DOTS_PER_MM = 12;
 export const PRINT_SPEED_MM_PER_S = 5.8;
 /** Clears the tear bar. */
 export const DEFAULT_FEED_DOTS = 200;
+/** From the print head up to the tear bar: anything less is still inside when the paper is torn. */
+export const TEAR_BAR_DOTS = 180;
 export const BODY_BLOCK_SIZE = 512;
 export const DEFAULT_PACKET_SIZE = 100;
 
