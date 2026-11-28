@@ -1,10 +1,19 @@
 import type { ReactNode } from "react";
+import { AlignCenter, AlignLeft, AlignRight } from "lucide-react";
 
 import type { Density } from "@shared/protocol";
-import { Segmented } from "@/components/segmented";
+import { Segmented, type SegmentedOption } from "@/components/segmented";
 import { Slider } from "@/components/ui/slider";
+import { Switch } from "@/components/ui/switch";
 import type { DitherMode } from "@/lib/dither";
-import { DEFAULT_SETTINGS, useComposer } from "@/stores/composer";
+import { FONTS, type FontId } from "@/lib/fonts";
+import { dotsToPt } from "@/lib/text";
+import {
+  DEFAULT_SETTINGS,
+  DEFAULT_TEXT_SETTINGS,
+  type TextAlign,
+  useComposer,
+} from "@/stores/composer";
 
 const STYLES: readonly { value: DitherMode; label: string; hint: string }[] = [
   { value: "photo", label: "Photo", hint: "Fine dots that keep shading in pictures." },
@@ -12,19 +21,53 @@ const STYLES: readonly { value: DitherMode; label: string; hint: string }[] = [
   { value: "bold", label: "Bold", hint: "Heavy black that keeps faint lines visible." },
 ];
 
-const DARKNESS: readonly { value: Density; label: string }[] = [
+const DARKNESS: readonly SegmentedOption<Density>[] = [
   { value: 0, label: "Light" },
   { value: 1, label: "Medium" },
   { value: 2, label: "Dark" },
 ];
 
-export const SettingsPanel = () => {
+const FONT_OPTIONS: readonly SegmentedOption<FontId>[] = FONTS.map((font) => ({
+  value: font.id,
+  label: (
+    <span className="flex flex-col items-center gap-1">
+      <span className="text-[17px] leading-none" style={{ fontFamily: `"${font.family}"` }}>
+        Aa
+      </span>
+      <span className="text-[10px] leading-none">{font.label}</span>
+    </span>
+  ),
+  ariaLabel: font.label,
+}));
+
+const WEIGHTS: readonly SegmentedOption<"regular" | "bold">[] = [
+  { value: "regular", label: "Regular" },
+  { value: "bold", label: "Bold" },
+];
+
+const ALIGNMENTS: readonly SegmentedOption<TextAlign>[] = [
+  { value: "left", label: <AlignLeft className="size-3.5" />, ariaLabel: "Align left" },
+  { value: "center", label: <AlignCenter className="size-3.5" />, ariaLabel: "Align centre" },
+  { value: "right", label: <AlignRight className="size-3.5" />, ariaLabel: "Align right" },
+];
+
+export const SettingsPanel = ({ textSizeDots }: { textSizeDots: number }) => {
+  const kind = useComposer((s) => s.kind);
+  return (
+    <div className="flex flex-col gap-5">
+      {kind === "image" ? <ImageSettings /> : <TextSettings sizeDots={textSizeDots} />}
+      <PrintSettings />
+    </div>
+  );
+};
+
+const ImageSettings = () => {
   const settings = useComposer((s) => s.settings);
   const update = useComposer((s) => s.updateSettings);
   const style = STYLES.find((s) => s.value === settings.mode) ?? STYLES[0];
 
   return (
-    <div className="flex flex-col gap-5">
+    <>
       <Setting label="Style">
         <Segmented
           label="Style"
@@ -53,7 +96,80 @@ export const SettingsPanel = () => {
           aria-label="Brightness"
         />
       </Setting>
+    </>
+  );
+};
 
+const TextSettings = ({ sizeDots }: { sizeDots: number }) => {
+  const settings = useComposer((s) => s.textSettings);
+  const update = useComposer((s) => s.updateTextSettings);
+
+  return (
+    <>
+      <Setting label="Font">
+        <Segmented
+          label="Font"
+          value={settings.font}
+          options={FONT_OPTIONS}
+          onChange={(font) => update({ font })}
+          itemClassName="h-12"
+        />
+      </Setting>
+
+      <Setting
+        label="Size"
+        value={settings.fit ? `${Math.round(dotsToPt(sizeDots))} pt` : `${settings.sizePt} pt`}
+        onReset={() => update({ sizePt: DEFAULT_TEXT_SETTINGS.sizePt, fit: false })}
+      >
+        <Slider
+          min={6}
+          max={72}
+          step={1}
+          value={[settings.sizePt]}
+          onValueChange={([sizePt]) => update({ sizePt })}
+          disabled={settings.fit}
+          aria-label="Text size"
+        />
+        <div className="flex items-center justify-between pt-0.5 text-xs text-muted-foreground">
+          <label htmlFor="fit-width">Fill the paper width</label>
+          <Switch
+            id="fit-width"
+            size="sm"
+            checked={settings.fit}
+            onCheckedChange={(fit) => update({ fit })}
+          />
+        </div>
+      </Setting>
+
+      <div className="grid grid-cols-[1fr_auto] gap-3">
+        <Setting label="Weight">
+          <Segmented
+            label="Weight"
+            value={settings.bold ? "bold" : "regular"}
+            options={WEIGHTS}
+            onChange={(weight) => update({ bold: weight === "bold" })}
+          />
+        </Setting>
+        <Setting label="Align">
+          <Segmented
+            label="Align"
+            value={settings.align}
+            options={ALIGNMENTS}
+            onChange={(align) => update({ align })}
+            itemClassName="w-8"
+          />
+        </Setting>
+      </div>
+    </>
+  );
+};
+
+const PrintSettings = () => {
+  const settings = useComposer((s) => s.settings);
+  const update = useComposer((s) => s.updateSettings);
+
+  return (
+    <>
       <Setting label="Darkness">
         <Segmented
           label="Darkness"
@@ -77,7 +193,7 @@ export const SettingsPanel = () => {
           aria-label="Blank paper after the print"
         />
       </Setting>
-    </div>
+    </>
   );
 };
 

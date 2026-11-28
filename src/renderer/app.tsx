@@ -11,7 +11,8 @@ import { useImageInput } from "@/hooks/use-image-input";
 import { usePrintHead } from "@/hooks/use-print-head";
 import { usePrintImage } from "@/hooks/use-print-image";
 import { usePrinter } from "@/hooks/use-printer";
-import { clearImage, firstImage, openImage, printImage } from "@/lib/actions";
+import { useTextPrint } from "@/hooks/use-text-print";
+import { clearImage, firstImage, openImage, printBits } from "@/lib/actions";
 import { useComposer } from "@/stores/composer";
 
 // Vibrancy (macOS) and mica (Windows) need a transparent sidebar.
@@ -19,7 +20,11 @@ const translucent = window.dotto.platform === "darwin" || window.dotto.platform 
 
 export const App = () => {
   const snapshot = usePrinter();
-  const image = usePrintImage();
+  const kind = useComposer((s) => s.kind);
+  const setKind = useComposer((s) => s.setKind);
+  const photo = usePrintImage();
+  const textPrint = useTextPrint();
+  const image = kind === "image" ? photo : textPrint.image;
   const fileName = useComposer((s) => s.source?.name ?? null);
   const loading = useComposer((s) => s.loading);
   const feedDots = useComposer((s) => Math.round(s.settings.feedMm * DOTS_PER_MM));
@@ -40,7 +45,7 @@ export const App = () => {
         : "busy";
 
   useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent) => {
+    function onKeyDown(event: KeyboardEvent): void {
       const mod = window.dotto.platform === "darwin" ? event.metaKey : event.ctrlKey;
       // Only when no control has focus, so Backspace on a slider doesn't remove the image.
       const nothingFocused = document.activeElement === document.body;
@@ -49,18 +54,19 @@ export const App = () => {
         openPicker();
       } else if (mod && event.key.toLowerCase() === "p") {
         event.preventDefault();
-        if (canPrint) void printImage(image);
+        if (canPrint) void printBits(image);
       } else if (
         (event.key === "Backspace" || event.key === "Delete") &&
         nothingFocused &&
+        kind === "image" &&
         job === null
       ) {
         clearImage();
       }
-    };
+    }
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [openPicker, canPrint, image, job]);
+  }, [openPicker, canPrint, image, job, kind]);
 
   return (
     <div className="flex h-full">
@@ -68,21 +74,24 @@ export const App = () => {
         <div className="h-12 shrink-0 drag" />
         <div className="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto px-4 pt-1 pb-5">
           {snapshot && <PrinterCard snapshot={snapshot} />}
-          <SettingsPanel />
+          <SettingsPanel textSizeDots={textPrint.sizeDots} />
         </div>
         <PrintFooter
           rows={image?.rows ?? null}
+          emptyNote={kind === "image" ? "Add an image to print" : "Type something to print"}
           feedDots={feedDots}
           connected={connection === "connected"}
           job={job}
           head={head}
-          onPrint={() => image && void printImage(image)}
+          onPrint={() => image && void printBits(image)}
         />
       </aside>
 
       <main className="flex min-w-0 flex-1 border-l border-hairline bg-background">
         <Stage
+          kind={kind}
           image={image}
+          textPrint={textPrint}
           fileName={fileName}
           loading={loading}
           dragging={dragging}
@@ -92,6 +101,7 @@ export const App = () => {
           busy={job !== null}
           onOpen={openPicker}
           onClear={clearImage}
+          onKindChange={setKind}
         />
       </main>
 

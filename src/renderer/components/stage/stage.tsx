@@ -1,14 +1,24 @@
 import { ImageIcon, RefreshCw, X } from "lucide-react";
 
+import { Segmented, type SegmentedOption } from "@/components/segmented";
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import type { BitImage } from "@/lib/dither";
+import type { TextPrint } from "@/lib/text";
+import type { ComposeKind } from "@/stores/composer";
 
 import { Paper } from "./paper";
 import { type Led, PrinterSlot } from "./printer-slot";
 
+const KINDS: readonly SegmentedOption<ComposeKind>[] = [
+  { value: "image", label: "Image" },
+  { value: "text", label: "Text" },
+];
+
 interface StageProps {
+  kind: ComposeKind;
   image: BitImage | null;
+  textPrint: TextPrint;
   fileName: string | null;
   loading: boolean;
   dragging: boolean;
@@ -18,14 +28,32 @@ interface StageProps {
   busy: boolean;
   onOpen: () => void;
   onClear: () => void;
+  onKindChange: (kind: ComposeKind) => void;
 }
 
-export const Stage = ({ fileName, busy, onOpen, onClear, led, ...paper }: StageProps) => {
+export const Stage = ({
+  fileName,
+  busy,
+  onOpen,
+  onClear,
+  onKindChange,
+  led,
+  ...paper
+}: StageProps) => {
   return (
     <section className="relative flex min-w-0 flex-1 flex-col desk-dots bg-fixed">
-      <header className="flex h-12 shrink-0 items-center justify-center px-4 drag">
-        {fileName && (
-          <div className="flex max-w-[60%] items-center gap-1.5 rounded-full border border-hairline bg-background/80 py-0.5 pr-0.5 pl-2.5 shadow-[0_1px_2px_rgb(0_0_0/0.05)] backdrop-blur-md no-drag">
+      <header className="grid h-12 shrink-0 grid-cols-[1fr_auto_1fr] items-center gap-3 px-4 drag">
+        <span />
+        <Segmented
+          label="What to print"
+          value={paper.kind}
+          options={KINDS}
+          onChange={onKindChange}
+          disabled={busy}
+          className="w-40 no-drag"
+        />
+        {paper.kind === "image" && fileName && (
+          <div className="flex min-w-0 items-center gap-1.5 justify-self-end rounded-full border border-hairline bg-background/80 py-0.5 pr-0.5 pl-2.5 shadow-[0_1px_2px_rgb(0_0_0/0.05)] backdrop-blur-md no-drag">
             <ImageIcon className="size-3.5 shrink-0 text-muted-foreground" />
             <span className="truncate text-xs font-medium">{fileName}</span>
             <Tooltip>
@@ -68,7 +96,7 @@ export const Stage = ({ fileName, busy, onOpen, onClear, led, ...paper }: StageP
           <div className="sticky top-0 z-10 desk-dots bg-fixed pt-5">
             <PrinterSlot led={led} />
           </div>
-          <Paper {...paper} onOpen={onOpen} />
+          <Paper {...paper} busy={busy} onOpen={onOpen} />
         </div>
       </div>
     </section>

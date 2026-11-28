@@ -17,16 +17,18 @@ export async function loadGray(blob: Blob): Promise<GrayImage> {
     ctx.fillRect(0, 0, width, height);
     ctx.imageSmoothingQuality = "high";
     ctx.drawImage(bitmap, 0, 0, width, height);
-
-    const rgba = ctx.getImageData(0, 0, width, height).data;
-    const data = new Uint8Array(width * height);
-    for (let i = 0; i < data.length; i++) {
-      const o = i * 4;
-      // ITU-R 601 luma, as PIL's "L" conversion in smolprint.py.
-      data[i] = (rgba[o] * 299 + rgba[o + 1] * 587 + rgba[o + 2] * 114) / 1000;
-    }
-    return { width, height, data };
+    return toGray(ctx.getImageData(0, 0, width, height));
   } finally {
     bitmap.close();
   }
+}
+
+export function toGray({ width, height, data: rgba }: ImageData): GrayImage {
+  const data = new Uint8Array(width * height);
+  for (let i = 0; i < data.length; i++) {
+    const o = i * 4;
+    // ITU-R 601 luma, as PIL's "L" conversion in smolprint.py.
+    data[i] = (rgba[o] * 299 + rgba[o + 1] * 587 + rgba[o + 2] * 114) / 1000;
+  }
+  return { width, height, data };
 }

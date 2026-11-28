@@ -1,21 +1,24 @@
-import { useLayoutEffect, useRef } from "react";
-import { cn } from "cn";
 import { ImagePlus } from "lucide-react";
 
 import { HEAD_WIDTH } from "@shared/protocol";
 import { Spinner } from "@/components/ui/spinner";
 import type { BitImage } from "@/lib/dither";
+import type { TextPrint } from "@/lib/text";
+import type { ComposeKind } from "@/stores/composer";
 
-/** CSS px per printer dot: on a 2× display, one dot is one device pixel. */
-const SCALE = 0.5;
+import { Preview, SCALE } from "./preview";
+import { TextEditor } from "./text-editor";
+
 /** 58 mm paper around the 48 mm printable width, at 6 px/mm. */
 const MARGIN = 30;
 const LEAD = 18;
 const TOOTH = 9;
-const INK = 0xff1c1a19; // ABGR
 
 interface PaperProps {
+  kind: ComposeKind;
   image: BitImage | null;
+  textPrint: TextPrint;
+  busy: boolean;
   loading: boolean;
   dragging: boolean;
   feedDots: number;
@@ -23,7 +26,17 @@ interface PaperProps {
   onOpen: () => void;
 }
 
-export const Paper = ({ image, loading, dragging, feedDots, head, onOpen }: PaperProps) => {
+export const Paper = ({
+  kind,
+  image,
+  textPrint,
+  busy,
+  loading,
+  dragging,
+  feedDots,
+  head,
+  onOpen,
+}: PaperProps) => {
   return (
     <div className="-mt-2.75 animate-[paper-in_500ms_cubic-bezier(0.2,0.8,0.2,1)] filter-[drop-shadow(0_1px_1px_rgb(0_0_0/0.07))_drop-shadow(0_14px_22px_rgb(0_0_0/0.13))]">
       <div
@@ -37,7 +50,9 @@ export const Paper = ({ image, loading, dragging, feedDots, head, onOpen }: Pape
         {/* Shade where the paper curls out of the slot. */}
         <div className="pointer-events-none absolute inset-x-0 top-0 h-7 bg-linear-to-b from-black/9 to-transparent" />
 
-        {image ? (
+        {kind === "text" ? (
+          <TextEditor print={textPrint} head={head} busy={busy} />
+        ) : image ? (
           <Preview image={image} head={head} />
         ) : loading ? (
           <div className="flex h-75 items-center justify-center text-ink/35">
@@ -78,45 +93,5 @@ const EmptyState = ({ onOpen }: { onOpen: () => void }) => {
         </span>
       </span>
     </button>
-  );
-};
-
-const Preview = ({ image, head }: { image: BitImage; head: number | null }) => {
-  const canvasRef = useRef<HTMLCanvasElement>(null);
-  const height = image.rows * SCALE;
-
-  useLayoutEffect(() => {
-    const canvas = canvasRef.current;
-    const ctx = canvas?.getContext("2d");
-    if (!canvas || !ctx) return;
-    canvas.width = HEAD_WIDTH;
-    canvas.height = image.rows;
-    const pixels = ctx.createImageData(HEAD_WIDTH, image.rows);
-    const out = new Uint32Array(pixels.data.buffer);
-    const { bits } = image;
-    for (let i = 0; i < bits.length; i++) {
-      const byte = bits[i];
-      if (byte === 0) continue;
-      for (let b = 0; b < 8; b++) {
-        if (byte & (0x80 >> b)) out[i * 8 + b] = INK;
-      }
-    }
-    ctx.putImageData(pixels, 0, 0);
-  }, [image]);
-
-  return (
-    <div className="relative" style={{ height }}>
-      <canvas ref={canvasRef} className="block" style={{ width: HEAD_WIDTH * SCALE, height }} />
-      <div
-        className={cn(
-          "pointer-events-none absolute -inset-x-7.5 bottom-0 transition-opacity duration-500",
-          head === null ? "opacity-0" : "opacity-100",
-        )}
-        style={{ top: (head ?? 1) * height }}
-      >
-        <div className="absolute inset-0 bg-paper/75" />
-        <div className="absolute inset-x-0 top-0 h-px bg-primary shadow-[0_0_10px_2px] shadow-primary/50" />
-      </div>
-    </div>
   );
 };

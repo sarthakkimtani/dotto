@@ -9,7 +9,8 @@ import { useComposer } from "@/stores/composer";
 import { loadGray } from "./load-image";
 
 export async function openImage(blob: Blob, name: string): Promise<void> {
-  const { setLoading, setSource } = useComposer.getState();
+  const { setKind, setLoading, setSource } = useComposer.getState();
+  setKind("image");
   setLoading(true);
   try {
     setSource({ name, gray: await loadGray(blob) });
@@ -25,7 +26,7 @@ export function clearImage(): void {
   useComposer.getState().setSource(null);
 }
 
-export function printImage(image: BitImage): Promise<void> {
+export function printBits(image: BitImage): Promise<void> {
   const { darkness, feedMm } = useComposer.getState().settings;
   return send({
     bits: image.bits,

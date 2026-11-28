@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 
 interface PrintFooterProps {
   rows: number | null;
+  emptyNote: string;
   feedDots: number;
   connected: boolean;
   job: PrintProgress | null;
@@ -17,6 +18,7 @@ const shortcut = window.dotto.platform === "darwin" ? "⌘P" : "Ctrl P";
 
 export const PrintFooter = ({
   rows,
+  emptyNote,
   feedDots,
   connected,
   job,
@@ -24,8 +26,7 @@ export const PrintFooter = ({
   onPrint,
 }: PrintFooterProps) => {
   const lengthMm = rows === null ? null : (rows + feedDots) / DOTS_PER_MM;
-  const note =
-    rows === null ? "Add an image to print" : !connected ? "Connect a printer to print" : null;
+  const note = rows === null ? emptyNote : !connected ? "Connect a printer to print" : null;
 
   return (
     <div className="shrink-0 border-t border-hairline p-4">
