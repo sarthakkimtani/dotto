@@ -8,6 +8,11 @@ files:
   - out/**
   - resources/**
   - package.json
+  # noble only loads its macOS and WinRT bindings; the Linux transports and other prebuilds never run.
+  - "!node_modules/usb/**"
+  - "!node_modules/@serialport/**"
+  - "!node_modules/@stoprocent/bluetooth-hci-socket/**"
+  - "!node_modules/@stoprocent/noble/prebuilds/{linux,android,win32-ia32}*/**"
 asarUnpack:
   - "**/*.node"
 # @stoprocent/noble ships N-API prebuilds for macOS and Windows, so no rebuild against Electron.
@@ -18,6 +23,8 @@ mac:
   # for macOS 26+ and derives icon.icns from it for older macOS.
   icon: build/icon.icon
   category: public.app-category.utilities
+  # Ad-hoc only, never a keychain certificate: enough for Apple Silicon to launch it.
+  identity: "-"
   hardenedRuntime: true
   entitlements: build/entitlements.mac.plist
   entitlementsInherit: build/entitlements.mac.plist
@@ -32,8 +39,9 @@ dmg:
 win:
   icon: build/icon.ico
   target:
+    # x64 only: noble has no win32-arm64 prebuild. Windows on ARM runs it under emulation.
     - target: nsis
-      arch: [x64, arm64]
+      arch: [x64]
 nsis:
   artifactName: ${productName}-Setup-${version}-${arch}.${ext}
   oneClick: false

@@ -278,6 +278,8 @@ export class PrinterService extends EventEmitter<{ change: [PrinterSnapshot] }> 
     this.#noble?.off("stateChange", this.#onStateChange);
     this.#noble?.off("scanStop", this.#onScanStop);
     this.#noble?.off("discover", this.#onDiscover);
+    // Releases the native callback; otherwise Node's teardown deadlocks on it and quit hangs.
+    this.#noble?.stop();
     this.removeAllListeners();
   }
 

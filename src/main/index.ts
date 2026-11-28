@@ -1,5 +1,6 @@
 import { join } from "node:path";
-import { app, BrowserWindow, shell } from "electron";
+import { setTimeout as sleep } from "node:timers/promises";
+import { app, BrowserWindow, nativeTheme, shell } from "electron";
 
 import { HistoryStore } from "./history/history-store";
 import { registerHistoryIpc } from "./history/ipc";
@@ -10,6 +11,16 @@ import { runPrinterSmokeTest } from "./printer/smoke";
 
 const isMac = process.platform === "darwin";
 const iconPath = join(__dirname, "../../resources/icon.png");
+
+/** Matches the stage behind the Windows caption buttons (`--desk`, `--foreground`). */
+function titleBarOverlay(): Electron.TitleBarOverlayOptions {
+  const dark = nativeTheme.shouldUseDarkColors;
+  return {
+    color: dark ? "#0b0b0d" : "#f2f2f4",
+    symbolColor: dark ? "#f1f1f3" : "#161618",
+    height: 48,
+  };
+}
 
 function createWindow(): void {
   const window = new BrowserWindow({
@@ -25,7 +36,7 @@ function createWindow(): void {
       ? { titleBarStyle: "hiddenInset", vibrancy: "sidebar", visualEffectState: "followWindow" }
       : {
           titleBarStyle: "hidden",
-          titleBarOverlay: true,
+          titleBarOverlay: titleBarOverlay(),
           backgroundMaterial: "mica",
           icon: iconPath,
         }),
@@ -37,6 +48,14 @@ function createWindow(): void {
   });
 
   window.once("ready-to-show", () => window.show());
+
+  if (!isMac) {
+    function updateOverlay(): void {
+      window.setTitleBarOverlay(titleBarOverlay());
+    }
+    nativeTheme.on("updated", updateOverlay);
+    window.once("closed", () => nativeTheme.off("updated", updateOverlay));
+  }
 
   // A file dropped outside the drop handler would otherwise replace the app.
   window.webContents.on("will-navigate", (event) => event.preventDefault());
@@ -54,6 +73,8 @@ function createWindow(): void {
 
 const smokeTest = !app.isPackaged && process.env.DOTTO_PRINTER_SMOKE === "1";
 
+if (process.platform === "win32") app.setAppUserModelId("com.app.dotto");
+
 app.whenReady().then(async () => {
   if (smokeTest) {
     try {
@@ -69,7 +90,15 @@ app.whenReady().then(async () => {
   const printer = new PrinterService();
   registerPrinterIpc(printer);
   registerHistoryIpc(new HistoryStore(join(app.getPath("userData"), "history")));
-  app.on("before-quit", () => void printer.dispose());
+  let disposed = false;
+  app.on("before-quit", (event) => {
+    if (disposed) return;
+    event.preventDefault();
+    void Promise.race([printer.dispose(), sleep(2000)]).finally(() => {
+      disposed = true;
+      app.quit();
+    });
+  });
 
   let savedId: string | null = null;
   printer.on("change", ({ connection, printer: connected }) => {

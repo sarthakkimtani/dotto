@@ -1,3 +1,4 @@
+import { cn } from "cn";
 import { ImageIcon, RefreshCw, X } from "lucide-react";
 
 import { HistorySheet } from "@/components/history/history-sheet";
@@ -44,7 +45,14 @@ export const Stage = ({
 }: StageProps) => {
   return (
     <section className="relative flex min-w-0 flex-1 flex-col desk-dots bg-fixed">
-      <header className="grid h-12 shrink-0 grid-cols-[1fr_auto_1fr] items-center gap-3 px-4 drag">
+      <header
+        className={cn(
+          "grid h-12 shrink-0 grid-cols-[1fr_auto_1fr] items-center gap-3 px-4 drag",
+          // Clears the Windows caption buttons drawn over the top-right corner.
+          window.dotto.platform === "win32" &&
+            "pr-[calc(100vw-env(titlebar-area-x,0px)-env(titlebar-area-width,100vw)+0.5rem)]",
+        )}
+      >
         <span />
         <Segmented
           label="What to print"
