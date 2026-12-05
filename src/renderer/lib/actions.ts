@@ -74,7 +74,11 @@ async function send(image: BitImage, density?: Density): Promise<boolean> {
       feedDots: TEAR_BAR_DOTS + Math.round(feedMm * DOTS_PER_MM),
     });
     if (!result.ok) {
-      toast.error("Couldn't print", { description: result.error.message });
+      toast.error("Couldn't print", {
+        description: result.error.message,
+        duration: 20_000,
+        action: { label: "Show log", onClick: () => void window.dotto.printer.showLog() },
+      });
       return false;
     }
     if (!result.value.confirmed) {

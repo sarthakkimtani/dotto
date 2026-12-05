@@ -81,4 +81,5 @@ export const PrinterChannel = {
   disconnect: "printer:disconnect",
   print: "printer:print",
   change: "printer:change",
+  showLog: "printer:show-log",
 } as const;

@@ -18,6 +18,7 @@ const printer = {
   disconnect: (): Promise<PrinterResult<void>> => ipcRenderer.invoke(PrinterChannel.disconnect),
   print: (request: PrintRequest): Promise<PrinterResult<PrintResult>> =>
     ipcRenderer.invoke(PrinterChannel.print, request),
+  showLog: (): Promise<void> => ipcRenderer.invoke(PrinterChannel.showLog),
   onChange(listener: (snapshot: PrinterSnapshot) => void): () => void {
     function handler(_event: IpcRendererEvent, snapshot: PrinterSnapshot): void {
       listener(snapshot);

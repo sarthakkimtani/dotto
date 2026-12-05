@@ -1,5 +1,4 @@
 import { join } from "node:path";
-import { setTimeout as sleep } from "node:timers/promises";
 import { app, BrowserWindow, nativeTheme, shell } from "electron";
 
 import { HistoryStore } from "./history/history-store";
@@ -90,14 +89,13 @@ app.whenReady().then(async () => {
   const printer = new PrinterService();
   registerPrinterIpc(printer);
   registerHistoryIpc(new HistoryStore(join(app.getPath("userData"), "history")));
-  let disposed = false;
+  let quitting = false;
   app.on("before-quit", (event) => {
-    if (disposed) return;
     event.preventDefault();
-    void Promise.race([printer.dispose(), sleep(2000)]).finally(() => {
-      disposed = true;
-      app.quit();
-    });
+    if (quitting) return;
+    quitting = true;
+    // exit, not quit: a second quit after Cmd+Q closes the windows on macOS but never exits.
+    void printer.dispose().finally(() => app.exit());
   });
 
   let savedId: string | null = null;

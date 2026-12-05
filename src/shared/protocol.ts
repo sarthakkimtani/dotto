@@ -154,6 +154,11 @@ export function parseDeviceInfo(text: string): DeviceInfo | null {
   };
 }
 
+/** Windows hands over the whole advertised name field, padding bytes and all. */
+export function cleanPrinterName(raw: string): string {
+  return raw.replace(/[^\x20-\x7e][\s\S]*$/, "").trim();
+}
+
 export function bytesToAscii(data: ArrayLike<number>): string {
   let s = "";
   for (let i = 0; i < data.length; i++) s += String.fromCharCode(data[i]);

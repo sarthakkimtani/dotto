@@ -5,6 +5,7 @@ import { test } from "vitest";
 import {
   BYTES_PER_ROW,
   buildJob,
+  cleanPrinterName,
   isJobAccepted,
   isJobPrinted,
   LUT,
@@ -111,4 +112,11 @@ test("job replies: OK = accepted, AA = printed, 00/01 = status", () => {
   assert.equal(parseStatus([0x00]), "ready");
   assert.equal(parseStatus([0x01]), "busy");
   assert.equal(parseStatus([0xaa]), null);
+});
+
+test("cleanPrinterName drops the padding Windows leaves after the name", () => {
+  assert.equal(cleanPrinterName("F2 Pro 0B8B BLE"), "F2 Pro 0B8B BLE");
+  assert.equal(cleanPrinterName("F2 Pro 0B8B BLE\u0000\u0000\u00ff\u0012"), "F2 Pro 0B8B BLE");
+  assert.equal(cleanPrinterName("F2 Pro 0B8B BLE\u0001x"), "F2 Pro 0B8B BLE");
+  assert.equal(cleanPrinterName(""), "");
 });

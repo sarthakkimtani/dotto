@@ -18,7 +18,7 @@ Shortcuts: <kbd>⌘O</kbd> / <kbd>Ctrl O</kbd> opens an image and <kbd>⌘P</kbd
 
 ## Install
 
-Download an installer from the Releases page, or [build your own](#packaging).
+Download an installer from the [Releases page](https://github.com/sarthakkimtani/dotto/releases), or [build your own](#packaging).
 
 | System               | File                            |
 | -------------------- | ------------------------------- |

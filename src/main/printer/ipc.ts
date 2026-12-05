@@ -1,10 +1,11 @@
-import { BrowserWindow, ipcMain } from "electron";
+import { BrowserWindow, ipcMain, shell } from "electron";
 
 import type { PrinterFailure, PrinterResult, PrintRequest } from "@shared/printer";
 import { PrinterChannel } from "@shared/printer";
 import { BYTES_PER_ROW, type Density } from "@shared/protocol";
 
 import { PrinterError } from "./errors";
+import { printerLogPath } from "./log";
 import type { PrinterService } from "./printer-service";
 
 const MAX_FEED_DOTS = 2_000;
@@ -33,6 +34,7 @@ export function registerPrinterIpc(service: PrinterService): void {
       return service.print(request);
     }),
   );
+  ipcMain.handle(PrinterChannel.showLog, () => shell.showItemInFolder(printerLogPath()));
 }
 
 function validatePrintRequest(request: PrintRequest): void {

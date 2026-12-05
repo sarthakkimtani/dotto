@@ -17,6 +17,7 @@ import {
   buildJob,
   bytesToAscii,
   Command,
+  cleanPrinterName,
   DATA_UUID,
   DEFAULT_FEED_DOTS,
   type DeviceInfo,
@@ -33,6 +34,7 @@ import {
 import { loadNoble, shortUuid } from "./ble";
 import { PrinterError, toPrinterError } from "./errors";
 import { CreditGate } from "./flow-control";
+import { log } from "./log";
 
 const ADAPTER_READY_TIMEOUT_MS = 5_000;
 const SCAN_DURATION_MS = 20_000;
@@ -43,13 +45,8 @@ const CREDIT_TIMEOUT_MS = 10_000;
 const DONE_TIMEOUT_MS = 15_000;
 const DONE_TIMEOUT_PER_ROW_MS = 30;
 const RECONNECT_DELAYS_MS = [1_000, 3_000, 8_000];
-
-const startedAt = Date.now();
-function debug(message: string): void {
-  if (process.env.DOTTO_PRINTER_DEBUG === "1") {
-    console.log(`[printer +${Date.now() - startedAt}ms] ${message}`);
-  }
-}
+// About the pace macOS reaches. Windows grants credits twice as fast, and long jobs stalled there.
+const PACKET_INTERVAL_MS = 8;
 
 interface Link {
   peripheral: Peripheral;
@@ -57,6 +54,7 @@ interface Link {
   reply: Characteristic;
   flow: Characteristic;
   gate: CreditGate;
+  lastWriteAt: number;
   info?: DeviceInfo;
   /** Set if the printer drops before the link is published. */
   dropped?: boolean;
@@ -104,8 +102,8 @@ export class PrinterService extends EventEmitter<{ change: [PrinterSnapshot] }> 
   };
 
   readonly #onDiscover = (peripheral: Peripheral): void => {
-    const name = peripheral.advertisement?.localName;
-    if (!name?.startsWith(PRINTER_NAME_PREFIX)) return;
+    const name = cleanPrinterName(peripheral.advertisement?.localName ?? "");
+    if (!name.startsWith(PRINTER_NAME_PREFIX)) return;
     const existing = this.#discovered.get(peripheral.id);
     const printer = { id: peripheral.id, name, rssi: peripheral.rssi };
     this.#discovered.set(peripheral.id, { printer, peripheral });
@@ -234,8 +232,8 @@ export class PrinterService extends EventEmitter<{ change: [PrinterSnapshot] }> 
     if (this.#job) throw new PrinterError("busy", "The printer is still busy with another print.");
 
     const messages = buildJob(request.bits, request.rows, request.density, request.feedDots);
-    debug(`job: ${request.rows} rows, ${messages.length} messages`);
     const totalBytes = messages.reduce((sum, m) => sum + m.length, 0);
+    log(`job: ${request.rows} rows, ${totalBytes} bytes, density ${request.density}`);
     this.#job = { phase: "sending", sentBytes: 0, totalBytes };
     this.#emit();
 
@@ -254,14 +252,18 @@ export class PrinterService extends EventEmitter<{ change: [PrinterSnapshot] }> 
         this.#emit();
       }
       this.#job = { phase: "printing", sentBytes, totalBytes };
-      debug(`job: all ${sentBytes} bytes sent`);
+      log(`job: all ${sentBytes} bytes sent`);
       this.#emit();
 
       const rows = request.rows + (request.feedDots ?? DEFAULT_FEED_DOTS);
       const timeout = DONE_TIMEOUT_MS + rows * DONE_TIMEOUT_PER_ROW_MS;
       doneTimer = setTimeout(() => link.settleJob?.(false), timeout);
-      return { confirmed: await done };
+      const confirmed = await done;
+      log(confirmed ? "job printed" : "job not confirmed");
+      return { confirmed };
     } catch (error) {
+      log(`job failed after ${this.#job?.sentBytes} of ${totalBytes} bytes, ${request.rows} rows`);
+      log(`job failed: ${error instanceof Error ? error.message : String(error)}`);
       throw error instanceof Error ? toPrinterError(error, "print-failed") : error;
     } finally {
       clearTimeout(doneTimer);
@@ -272,9 +274,13 @@ export class PrinterService extends EventEmitter<{ change: [PrinterSnapshot] }> 
     }
   }
 
-  async dispose(): Promise<void> {
-    await this.stopScan().catch(() => {});
-    await this.disconnect().catch(() => {});
+  /** Disconnects if the printer answers in time, then always stops noble. */
+  async dispose(timeoutMs = 1500): Promise<void> {
+    const graceful = (async () => {
+      await this.stopScan().catch(() => {});
+      await this.disconnect().catch(() => {});
+    })();
+    await Promise.race([graceful, sleep(timeoutMs)]);
     this.#noble?.off("stateChange", this.#onStateChange);
     this.#noble?.off("scanStop", this.#onScanStop);
     this.#noble?.off("discover", this.#onDiscover);
@@ -358,9 +364,10 @@ export class PrinterService extends EventEmitter<{ change: [PrinterSnapshot] }> 
         reply: find(REPLY_UUID),
         flow: find(FLOW_UUID),
         gate,
+        lastWriteAt: 0,
         onFlow: (data) => {
-          debug(`flow ${data.toString("hex")}`);
           gate.handle(data);
+          log(`flow ${data.toString("hex")}, ${gate.credits} credits`);
         },
         onReply: (data) => this.#onReply(current, data),
         onDisconnect: () => this.#onDisconnect(current),
@@ -374,6 +381,7 @@ export class PrinterService extends EventEmitter<{ change: [PrinterSnapshot] }> 
       await current.reply.subscribeAsync();
       await current.gate.whenGranted(FIRST_GRANT_TIMEOUT_MS);
       await sleep(100); // let the packet-size notification arrive too
+      log(`packet size ${current.gate.packetSize}, mtu ${peripheral.mtu}`);
 
       for (const message of [Command.hello(randomBytes(16)), Command.deviceInfo, Command.status]) {
         await this.#write(current, message);
@@ -431,12 +439,20 @@ export class PrinterService extends EventEmitter<{ change: [PrinterSnapshot] }> 
   async #write(link: Link, message: Uint8Array): Promise<void> {
     for (const packet of toPackets(message, link.gate.packetSize)) {
       await link.gate.acquire(CREDIT_TIMEOUT_MS);
+      const wait = link.lastWriteAt + PACKET_INTERVAL_MS - Date.now();
+      if (wait > 0) await sleep(wait);
+      const started = Date.now();
+      link.lastWriteAt = started;
       await link.data.writeAsync(Buffer.from(packet), true);
+      log(
+        `wrote ${packet.length} bytes in ${Date.now() - started}ms, ${link.gate.credits} credits`,
+      );
     }
   }
 
   #onReply(link: Link, data: Buffer): void {
-    debug(`reply ${data.toString("hex")} ${JSON.stringify(bytesToAscii(data))}`);
+    // Longer replies can hold the serial number.
+    log(data.length > 4 ? `reply, ${data.length} bytes` : `reply ${data.toString("hex")}`);
     if (isJobAccepted(data)) {
       if (link.settleJob) link.jobAccepted = true;
       return;
@@ -455,6 +471,7 @@ export class PrinterService extends EventEmitter<{ change: [PrinterSnapshot] }> 
   }
 
   #onDisconnect(link: Link): void {
+    log("disconnected");
     if (this.#link !== link) {
       // Not published yet: fail the open instead of reconnecting.
       link.dropped = true;
